@@ -7,7 +7,11 @@ var harbor_lamp := OmniLight3D.new()
 var fisherman := Node3D.new()
 var camp_flame: MeshInstance3D
 var harbor_glass: MeshInstance3D
-const Art = preload("res://actors/actor_art.gd")
+const SUPPLIES := {
+	"beach": preload("res://assets/environment/harbor/fishing_equipment/ENV_Salvage_Hawser_01.glb"),
+	"lake": preload("res://assets/environment/harbor/harbor_props/ENV_Salvage_Sheave_01.glb"),
+	"volcano": preload("res://assets/environment/harbor/harbor_props/ENV_Salvage_Shackle_01.glb"),
+}
 var salvage_items := {}
 
 
@@ -18,35 +22,12 @@ func _model(parent: Node3D, mesh: Mesh, at := Vector3.ZERO) -> MeshInstance3D:
 	parent.add_child(part)
 	return part
 
-func _ring(parent: Node3D, center: Vector3, inner: float, outer: float, color: String) -> void:
-	var hoop := TorusMesh.new()
-	hoop.inner_radius = inner
-	hoop.outer_radius = outer
-	hoop.rings = 24
-	hoop.ring_segments = 6
-	Art.part(parent, hoop, center, color)
-
 func _place_salvage(positions: Dictionary) -> void:
-	for site: String in ["beach", "lake", "volcano"]:
-		var tray := Art.joint(self, positions[site] + Vector3(.46,0,-.20))
-		Art.block(tray, Vector3.UP*.16, Vector3(1.18,.28,.89), "785b42")
-		for side: float in [-1.,1.]:
-			Art.block(tray, Vector3(0,.34,side*.43), Vector3(1.21,.13,.055), "a38560")
-		var item := Art.joint(tray, Vector3.UP*.30)
-		salvage_items[site] = item
-		match site:
-			"beach":
-				for turn in 4:
-					_ring(item, Vector3(-.10,.043+turn*.076,0), .20, .30, "c09a66")
-				Art.rod(item, Vector3(.11,.29,.12), Vector3(.48,.08,.26), .046,.034,"b68d5d")
-			"lake":
-				_ring(item, Vector3(0,.060,0), .20,.34,"b58f5d")
-				_ring(item, Vector3(0,.15,0), .23,.30,"527a75")
-			"volcano":
-				Art.block(item, Vector3.UP*.11, Vector3(.70,.18,.39), "69716e")
-				for side: float in [-1.,1.]:
-					Art.block(item, Vector3(side*.27,.25,0), Vector3(.15,.28,.37), "89918a")
-				Art.rod(item, Vector3(-.41,.33,0), Vector3(.41,.33,0), .073,.073,"a48a63")
+	for site: String in SUPPLIES:
+		var tray := (SUPPLIES[site] as PackedScene).instantiate() as Node3D
+		tray.position = positions[site] + Vector3(.46,0,-.20)
+		add_child(tray)
+		salvage_items[site] = tray.get_node("Supply")
 
 func build(positions: Dictionary, world) -> void:
 	_place_salvage(positions)
@@ -86,7 +67,7 @@ func build(positions: Dictionary, world) -> void:
 	harbor_lamp.light_color = Color("ffc17c")
 	harbor_lamp.omni_range = 11
 	add_child(fisherman)
-	var cast := preload("res://art/cast/fisherman.glb").instantiate()
+	var cast := preload("res://assets/cast/islanders/CHR_InshoreFisher_01.glb").instantiate()
 	fisherman.add_child(cast)
 	cast.get_node("Head").position.y = 1.52
 	cast.get_node("GreetingArm").position = Vector3(.247, 1.16, 0)

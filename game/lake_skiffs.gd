@@ -33,7 +33,7 @@ func build(game) -> void:
 		oars.append(pair)
 
 func _make_hull(boat: Node3D) -> void:
-	boat.add_child(preload("res://art/greybay/rowing_skiff.glb").instantiate())
+	boat.add_child(preload("res://assets/environment/harbor/boats/ENV_Boat_LakeTender_01.glb").instantiate())
 
 func _water_point(p: Vector2) -> Vector3:
 	return Vector3(p.x,Geo.LAKE_LEVEL,p.y)

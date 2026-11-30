@@ -9,12 +9,17 @@ var _steps := {}
 var _span_cells := {}
 var _grade_cells := {}
 var _flat_centers := {}
+var _forms := preload("coastal_landforms.gd").new()
+var _exposure := {}
 var _ground_material := ShaderMaterial.new()
+var lake_material := ShaderMaterial.new()
 
 func build(w) -> void:
 	_ground_material.shader=preload("expedition_ground.gdshader")
 	_ground_material.set_shader_parameter("ground_pigments",preload("res://art/terrain/ground_pigments.png"))
 	_ground_material.set_shader_parameter("harbor_flagstones",preload("res://art/terrain/harbor_flagstones.png"))
+	_ground_material.set_shader_parameter("road_survey",preload("res://art/terrain/road_survey.png"))
+	_ground_material.set_shader_parameter("ground_impressions",preload("res://art/terrain/ground_impressions.png"))
 	for id: String in Geo.ZONES:
 		_flat_centers[id]=[]
 		for pair: Array in [[Geo.CAMPS[id],7.0],[Geo.HUNTS[id],7.5],[Geo.ARENAS[id],13.0]]:
@@ -35,6 +40,7 @@ func build(w) -> void:
 			_steps[Vector2i(x,z)]=2 if fine else 4
 	for tile: Vector2i in _steps:
 		_make_tile(w,tile,_steps[tile])
+	_exposure.clear()
 	_forest_bridges(w)
 	_lake_water(w)
 	_lake_piers(w)
@@ -212,6 +218,19 @@ func _height(w,p: Vector2,weights: Dictionary) -> float:
 			var t:=clampf((p-a).dot(d)/d.length_squared(),0.0,1.0)
 			var dist:=p.distance_to(a+t*d)
 			h-=3.7*sin(t*PI)*(1.0-smoothstep(1.45,7.8,dist))
+	var form := _forms.surface(p)
+	if form.x > .001:
+		var verge := smoothstep(2.8,8.0,w._road_distance(p))*smoothstep(1.0,2.8,h)
+		for id: String in weights:
+			if id=="home": continue
+			for center: Array in _flat_centers[id]:
+				var radius: float = center[1]+2.0
+				verge *= smoothstep(radius,radius+8.0,p.distance_to(center[0]))
+		if weights.has("volcano") and p.x< -168 and p.y>220 and p.y<334:
+			verge *= smoothstep(2.8,6.0,Geo.path_distance(p,Geo.LAVA_CREEK))
+		h += form.x*verge
+		_exposure[Vector2i(p)] = form.y*verge
+	h=preload("graybay_plan.gd").harbor_height(p,h)
 	return lerpf(WATER,h,smoothstep(-3,8,coast))
 
 
@@ -249,8 +268,10 @@ func _sample(w,key: Vector2i,weights: Dictionary) -> float:
 	var h: float
 	if key.x%TILE==0 and key.y%4!=0 and _coarse_edge(key,Vector2i.LEFT):
 		h=.5*(_sample(w,key+Vector2i.UP*2,Geo.region_mix(p+Vector2.UP*2))+_sample(w,key+Vector2i.DOWN*2,Geo.region_mix(p+Vector2.DOWN*2)))
+		_exposure[key]=.5*(float(_exposure.get(key+Vector2i.UP*2,0))+float(_exposure.get(key+Vector2i.DOWN*2,0)))
 	elif key.y%TILE==0 and key.x%4!=0 and _coarse_edge(key,Vector2i.UP):
 		h=.5*(_sample(w,key+Vector2i.LEFT*2,Geo.region_mix(p+Vector2.LEFT*2))+_sample(w,key+Vector2i.RIGHT*2,Geo.region_mix(p+Vector2.RIGHT*2)))
+		_exposure[key]=.5*(float(_exposure.get(key+Vector2i.LEFT*2,0))+float(_exposure.get(key+Vector2i.RIGHT*2,0)))
 	else:
 		h=_height(w,p,weights)
 	_heights[key]=h
@@ -266,9 +287,10 @@ func _make_tile(w,tile: Vector2i,step: int) -> void:
 	var xyz:=PackedVector3Array()
 	var norms:=PackedVector3Array()
 	var colors:=PackedColorArray()
-	var uv:=PackedVector2Array()
 	var uv2:=PackedVector2Array()
-	var weights4:=PackedByteArray()
+	# Compatibility's vertex input reads four-component float attributes.
+	# Packed UNORM bytes can collapse the green/blue channels on desktop GL.
+	var weights4:=PackedFloat32Array()
 	var indices:=PackedInt32Array()
 	var blends:Array[Dictionary]=[]
 	var has_land:=false
@@ -281,10 +303,9 @@ func _make_tile(w,tile: Vector2i,step: int) -> void:
 			blends.append(mix)
 			has_land=has_land or h>-.90
 			xyz.append(Vector3(p.x,h,p.y))
-			uv.append(Vector2(w._road_distance(p),h))
 			uv2.append(Vector2(mix.get("lake",0.0),mix.get("forest",0.0)))
 			for id: String in ["snow","tide","volcano","desert"]:
-				weights4.append(roundi(255*mix.get(id,0.0)))
+				weights4.append(mix.get(id,0.0))
 			if i>0 and j>0:
 				var k:=i+j*side
 				indices.append_array(PackedInt32Array([k-side-1,k-side,k,k-side-1,k,k-1]))
@@ -315,18 +336,18 @@ func _make_tile(w,tile: Vector2i,step: int) -> void:
 				else:
 					pigment=_pigment(id,p,v.y,normal)
 				color+=pigment*float(blends[k][id])
+			color.a = _exposure.get(Vector2i(p),0.0)
 			colors.append(color)
 	var arr:=[]
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX]=xyz
 	arr[Mesh.ARRAY_NORMAL]=norms
 	arr[Mesh.ARRAY_COLOR]=colors
-	arr[Mesh.ARRAY_TEX_UV]=uv
 	arr[Mesh.ARRAY_TEX_UV2]=uv2
 	arr[Mesh.ARRAY_CUSTOM0]=weights4
 	arr[Mesh.ARRAY_INDEX]=indices
 	var mesh:=ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr,[],{},Mesh.ARRAY_CUSTOM_RGBA8_UNORM<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr,[],{},Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	var node:=MeshInstance3D.new()
 	node.name="Mainland_%d_%d" % [origin.x,origin.y]
 	node.mesh=mesh
@@ -423,10 +444,10 @@ func _lake_water(w) -> void:
 	var lake := MeshInstance3D.new()
 	lake.mesh=surface
 	lake.position=Vector3(Geo.LAKE_CENTER.x,Geo.LAKE_LEVEL,Geo.LAKE_CENTER.y)
-	var mat:=ShaderMaterial.new()
-	mat.shader=preload("expedition_lake.gdshader")
-	mat.set_shader_parameter("seabed", preload("res://art/terrain/coastal_bathymetry.png"))
-	lake.material_override=mat
+	lake_material.shader=preload("expedition_lake.gdshader")
+	lake_material.set_shader_parameter("seabed", preload("res://art/terrain/coastal_bathymetry.png"))
+	w.bind_reflected_shore(lake_material)
+	lake.material_override=lake_material
 	lake.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	w.add_child(lake)
 

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert;
 #include "res://world/coastal_water.gdshaderinc"
+#include "res://world/shore_reflection.gdshaderinc"
 varying vec3 pond;
 
 void vertex() {
@@ -20,7 +21,10 @@ void fragment() {
 	vec2 slope = wind_slope(p * .82, TIME * .64, detail) * .50;
 	NORMAL = normalize((VIEW_MATRIX * vec4(-slope.x, 1.0, -slope.y, 0.0)).xyz);
 	float reflectivity = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	ALBEDO = mix(water, vec3(.30, .42, .39), .33 * reflectivity);
+	vec3 ray=normalize((INV_VIEW_MATRIX*vec4(reflect(-VIEW,NORMAL),0.)).xyz);
+	vec3 image=estuary_image(pond,ray,reflectivity,true);
+	float fringe=(1.-smoothstep(.018,.065,abs(depth-.17+(reeds-.5)*.15)))*smoothstep(.26,.68,reeds);
+	ALBEDO = mix(mix(water,image,.20+.64*reflectivity),vec3(.52,.59,.46),fringe*detail*.32);
 	ROUGHNESS = .44;
 	SPECULAR = .34;
 }

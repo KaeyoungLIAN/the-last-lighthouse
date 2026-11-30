@@ -205,25 +205,12 @@ func _sign(parent: Node3D,caption: String,at: Vector3,width: float) -> void:
 	label.outline_size = 2
 	label.position = at+Vector3(0,0,.079)
 
-func _window(parent: Node3D,at: Vector3,width: float,height: float) -> void:
-	_box(parent,at,Vector3(width+.23,height+.23,.15),"536d66")
-	_box(parent,at+Vector3.BACK*.085,Vector3(width,height,.08),"c0b890")
-	for i in 3:
-		_box(parent,at+Vector3((i-1)*width*.32,0,.145),Vector3(.047,height,.05),"54615a")
-	_box(parent,at+Vector3(0,.06,.15),Vector3(width,.055,.05),"54615a")
-	_box(parent,at+Vector3(0,-height*.5-.11,.16),Vector3(width+.37,.13,.35),"677b70")
-
 func _exterior() -> void:
 	var house := Node3D.new()
 	add_child(house)
 	house.position = Vector3(CENTER.x,_world.ground_height(CENTER.x,CENTER.y),CENTER.y)
-	house.add_child(preload("res://art/greybay/library.glb").instantiate())
-	var painted_gable := MeshInstance3D.new()
-	painted_gable.name = "TidalFrontispiece"
-	painted_gable.mesh = preload("res://art/greybay/library_gable_paint.tres")
-	painted_gable.position = Vector3(0,4.33,2.828)
-	painted_gable.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	house.add_child(painted_gable)
+	house.add_child(preload("res://assets/environment/architecture/public_buildings/ENV_Library_TideAlmanac_01.glb").instantiate())
+	_world.connect_window_light(house)
 	_solid(house,Vector3(0,2.29,0),Vector3(7.13,4.8,5.61))
 	_sign(house,"灰湾图书馆",Vector3(0,3.21,3.05),3.70)
 	var plaque := Node3D.new()
@@ -249,7 +236,6 @@ func _interior() -> void:
 	_box(_room,Vector3.UP*4.45,Vector3(11.64,.24,11.05),"958569")
 	for z: float in [-4.65,-2.55,0.0,2.55,4.65]:
 		_box(_room,Vector3(0,4.19,z),Vector3(11.63,.29,.20),"624e39")
-	_window(_room,Vector3(-3.92,2.24,-5.31),1.84,1.47)
 	# Put the shelves along different walls, leaving the middle and door unobstructed.
 	_shelf(Vector3(-5.22,0,-1.53),PI*.5,"山路和潮滩",0)
 	_shelf(Vector3(0,0,-4.95),0.0,"火山和沙海",1)
@@ -275,6 +261,7 @@ func _interior() -> void:
 		_box(_room,rug+Vector3(0,.018,z),Vector3(2.56,.010,.073),"ba9e63")
 	_pack_boxes(_room)
 	_field_board()
+	_obstacles.append_array(preload("res://world/graybay_trade.gd").new().dress_reading_room(_room))
 
 func _field_board() -> void:
 	var board := Art.joint(_room,Vector3(3.91,1.98,-5.22))
@@ -333,7 +320,7 @@ func _shelf(at: Vector3,yaw: float,title: String,variant: int) -> void:
 
 func _desk() -> void:
 	var desk := Art.joint(_room,Vector3(-2.35,0,1.63))
-	desk.add_child(preload("res://art/greybay/keepers_logbook.glb").instantiate())
+	desk.add_child(preload("res://assets/environment/props/furniture/ENV_Desk_Ledger_01.glb").instantiate())
 	_solid(desk,Vector3.UP*.52,Vector3(2.60,1.04,1.10))
 	_sign(desk,"守塔人的交接本",Vector3(0,.79,.59),2.30)
 

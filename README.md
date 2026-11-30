@@ -1,6 +1,12 @@
 # 最后一座灯塔
 
-**当前试玩版为 v0.7.0。** [启动 Windows 单文件版](build/greybay/最后一座灯塔-灰湾新路.exe)
+**v0.7.0 灰湾港街区重制版** · [下载 Windows 试玩 ZIP](https://github.com/KaeyoungLIAN/the-last-lighthouse/releases/download/v0.7.0-greybay-harbor/TheLastLighthouse-Greybay-Windows.zip)
+
+![从潮湾眺望渔栈码头、山坡住宅和领港望楼，Godot 实机画面](docs/screenshots/greybay-harbor-panorama.webp)
+
+从旧集市沿水边向西走，会先看见双桅船的帆，再看见修船棚里没封板的船肋。沿风铃坡的菜圃和晒衣绳上行，在望台俯瞰自己走过的栈桥；从另一条坡巷下去，经过图书馆就能到海员公所前的罗盘广场。村外八处沿岸作业场与六片远征地区也有了各自的沿途陈设。[灰湾同机位前后对照](docs/screenshots/greybay-village-redesign.webp) · [街区路线和细节实测](docs/GREYBAY_VILLAGE.md) · [六区步行实景](docs/figures/expedition-regions-comparison.webp)
+
+[浏览环境资产库](game/assets/environment/ASSET_CATALOG.md) · [查看 Blender → Godot 制作流程](docs/ENVIRONMENT_ASSET_PIPELINE.md)
 
 风暴熄了望潮岬的灯，礁外还有船等着进港。你是守塔人的学徒，要从六地首领身上取回纹章，亲手把灯点亮。新游戏以三幕实景序章开场，带普通话旁白和字幕。可以自行翻页、关闭朗读，或按 Esc 跳过。已有旅程可以在标题页回看故事。
 
@@ -8,21 +14,19 @@
 
 在猎场靠近猎物，观察它收翅、伏沙或浮出水面的时刻，按 E 下网。首次捕获会记入图鉴。带猎获回村口图桌，可以选一道地方菜，备好路粮并获得限时的地区效果。例如，沙兔清汤能减轻在鸣砂海的饮水消耗。桌上的六面彩旗记着你做过哪些菜。
 
-![雁尾港的序章、六地观察图鉴、回浪湾收网与村口图桌](docs/screenshots/greybay-expedition-v070.webp)
+[查看美术重制前的序章、六地观察图鉴与村口图桌](docs/screenshots/greybay-expedition-v070.webp)
 
 六座营地之间有一圈步道，你可以从任一区开始。每片区域的首领第一次倒下时，当地纹章会自动记入旅程，并在回访时提供护佑。集齐六枚后回到望潮岬，在塔门按 E 进镜室，走到灯芯旁再按一次 E 点灯。镜室里的六处纹章槽和海上的光束会依次亮起。
 
-![图书馆门前的石板路、嵌入六枚地区纹章的灯座、重新亮起的望潮岬灯塔](docs/screenshots/six-crests-v060.webp)
+[查看 v0.6.0 的六枚纹章灯座与点灯实景](docs/screenshots/six-crests-v060.webp)
 
 数字 1、2 切换近战和短弓。弓模式下按住左键瞄准，松开发射。R 吃饭，T 喝水。到营地按 E 补给并登记复归点，进入野外后按 Q 切换营地、猎场和首领目标。沉钟湖渡口可按 E 借船，W 划行，A / D 掌舵，在钟楼或渡口按 E 系舟。
 
-灯塔、灰湾港建筑与船只、守塔人和岛民、主岛敌人及六区远征生物均采用 Blender 模型。六座野外营地各有自己的建筑和道具。可以打开 [Blender 源模型目录](art_source) 编辑模型。
+灯塔、灰湾港建筑与船只、守塔人和岛民、主岛敌人及六区远征生物均采用 Blender 模型。六座野外营地各有自己的建筑和道具。可直接编辑对应的 [环境 Blender 源工程](art_source/environment) 和[角色源工程](art_source/cast)。
 
-灰湾图书馆的山墙上画着海浪与罗盘星。沿岸可以看到跟随潮位变化的浪沫，望潮岬的镜室里则装上了黄铜航海刻度盘和分格玻璃。[查看 v0.6.0 与 v0.6.1 同机位实景对比](docs/screenshots/greybay-art-v061.webp)
+![当前制帆人住宅在 Godot 中的街景预览](docs/screenshots/coastal-house-godot.webp)
 
-![望潮岬灯塔的日景、点灯后的夜色与灰湾村港实景](docs/screenshots/greybay-remodel.webp)
-
-![白脊岭、回浪湾、赤炉山、鸣砂海、沉钟湖和长青林海的游戏实景](docs/screenshots/greybay-six-regions-v050.jpg)
+[历次灰湾港实景对比](docs/screenshots/greybay-art-v061.webp) · [旧版灯塔昼夜对照](docs/screenshots/greybay-remodel.webp) · [六区远征初版场景](docs/screenshots/greybay-six-regions-v050.jpg)
 
 ## 启动
 

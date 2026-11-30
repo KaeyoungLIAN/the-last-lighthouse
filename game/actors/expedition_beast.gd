@@ -5,6 +5,7 @@ const Foe = preload("enemy.gd")
 const AnimalArt = preload("expedition_animal_art.gd")
 const Warning = preload("attack_warning.gd")
 const Art = preload("actor_art.gd")
+const Signs = preload("field_sign_art.gd")
 const STRIKE_REACH := {"snow":8.0,"tide":4.8,"volcano":2.45,"desert":7.0,"lake":3.45,"forest":5.35}
 const CHARGE := {"snow":1.25,"tide":1.55,"volcano":1.65,"desert":1.20,"lake":1.43,"forest":1.23}
 const LIFE := {"snow":125.0,"tide":135.0,"volcano":118.0,"desert":122.0,"lake":108.0,"forest":125.0}
@@ -101,18 +102,8 @@ func setup(id: String,big: bool,caption: String,hero,island,at: Vector3) -> void
 
 func _build_skill_effect() -> void:
 	var tint: String = {"snow":"d8eee9","tide":"92dfdb","volcano":"afdffd","desert":"dda965","lake":"99eee3","forest":"b8cc80"}[region]
-	if region=="volcano":
-		var bolts := [Vector3.UP*7,Vector3(.45,5,.18),Vector3(-.32,3.3,-.14),Vector3(.28,2.2,.13),Vector3.ZERO]
-		for i in range(1,bolts.size()):
-			var branch := Art.rod(_skill_fx,bolts[i-1],bolts[i],.066,.039,tint)
-			branch.material_override = Art.surface(tint,true)
-	else:
-		var ring := TorusMesh.new()
-		ring.inner_radius = .84
-		ring.outer_radius = 1.0
-		ring.rings = 32
-		ring.ring_segments = 4
-		Art.part(_skill_fx,ring,Vector3.ZERO,tint,true)
+	var flash := Signs.attach(_skill_fx,"StormFlash" if region=="volcano" else "Ringwave")
+	flash.material_override = Art.surface(tint,true)
 
 func _build_spoor() -> void:
 	var spoor := Node3D.new()
@@ -122,19 +113,9 @@ func _build_spoor() -> void:
 	for i in 7:
 		var point := Vector3(sin(i*.78)*1.4,0,float(i)*.70-2.0)
 		point.y = world.ground_height(home.x+point.x,home.z+point.z)-home.y+.05
-		if region=="forest":
-			Art.taper(spoor,point+Vector3.UP*.08,.12,.025,.19,"9c7248",6)
-		elif region=="lake" or region=="tide":
-			var ripple := TorusMesh.new()
-			ripple.inner_radius = .13
-			ripple.outer_radius = .15
-			ripple.rings = 16
-			ripple.ring_segments = 3
-			Art.part(spoor,ripple,point,"a3c5ab").scale.y=.3
-		else:
-			for toe in 3:
-				var print_mark := Art.oval(spoor,point+Vector3((toe-1)*.057,0,absf(toe-1)*.025),Vector3(.053,.017,.17),"9b9991" if region=="snow" else "8c795d")
-				print_mark.rotation.y = (toe-1)*.35
+		var kind := "ShedBud" if region=="forest" else ("WaterMark" if region in ["lake","tide"] else "Track")
+		var mark_mesh := Signs.attach(spoor,kind,point)
+		mark_mesh.rotation.y = .25*sin(i*1.3)
 
 func _build_obstacle() -> void:
 	_field_prop = Node3D.new()
@@ -144,11 +125,10 @@ func _build_obstacle() -> void:
 	field_point.y = world.ground_height(field_point.x,field_point.z)
 	_field_prop.global_position = field_point
 	if region=="forest":
-		Art.rod(_field_prop,Vector3.ZERO,Vector3(.14,1.48,0),.40,.27,"705238")
-		Art.rod(_field_prop,Vector3(.10,.94,0),Vector3(.69,1.84,-.20),.23,.12,"806444")
+		Signs.attach(_field_prop,"SplinteredStump")
 	else:
-		Art.taper(_field_prop,Vector3.UP*.35,.9,.64,.78,"868b86" if region=="snow" else "9b8373",6)
-		Art.taper(_field_prop,Vector3.UP*.83,.62,.30,.55,"d5d9c7" if region=="snow" else "b09b83",5)
+		var rock := preload("res://assets/environment/nature/rocks/ENV_Rock_SnowStone_01.glb") if region=="snow" else preload("res://assets/environment/nature/rocks/ENV_Rock_DuneStone_01.glb")
+		_field_prop.add_child(rock.instantiate())
 
 func set_running(on: bool) -> void:
 	set_physics_process(on)

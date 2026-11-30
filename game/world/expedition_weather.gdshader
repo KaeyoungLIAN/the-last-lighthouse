@@ -26,20 +26,20 @@ void fragment(){
 	float alpha=0.0;
 	if(biome==1){
 		ink=vec3(.85,.92,.95);
-		alpha=strength*(.035+edge*.14+bank*severity*.31);
+		alpha=strength*(.014+edge*.09+bank*severity*.085);
 	} else if(biome==2){
 		ink=vec3(.44,.70,.73);
 		alpha=strength*(edge*.14+bank*.035);
 	} else if(biome==3){
-		ink=vec3(.53,.35,.39);
+		ink=vec3(.72,.51,.43);
 		alpha=strength*(.013+edge*.12+bank*severity*.06);
 	} else if(biome==4){
 		ink=vec3(.86,.70,.48);
 		float streak=noise_field(vec2(uv.x*4.0-clock*.93,uv.y*27.+uv.x*3.));
-		alpha=strength*(.035+.11*edge+severity*.23*streak);
+		alpha=strength*(.016+.09*edge+severity*.095*streak);
 	} else if(biome==5){
-		ink=vec3(.73,.85,.82);
-		alpha=strength*(.08+.10*edge+severity*bank*.42);
+		ink=vec3(.75,.86,.88);
+		alpha=strength*(.02+.08*edge+severity*bank*.14);
 	} else if(biome==6){
 		ink=vec3(.41,.60,.43);
 		alpha=strength*(edge*.09+bank*severity*.028);

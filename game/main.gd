@@ -566,7 +566,7 @@ func _conditions() -> void:
 	elif tide_clock < 480: tide_level = 1.0
 	else: tide_level = 1.0 - smoothstep(480,600,tide_clock)
 	hero.set_daylight(world_day)
-	world.set_conditions(world_day,tide_level,won)
+	world.set_conditions(world_day,tide_level,won,clock)
 
 func _night() -> bool:
 	return fposmod(time_elapsed,1440.0) >= 840 and fposmod(time_elapsed,1440.0) < 1320

@@ -8,7 +8,7 @@ void vertex() {
 }
 
 void fragment() {
-	float height = pane_position.y + 0.5;
+	float height = clamp((pane_position.y + 0.165) / 0.312, 0.0, 1.0);
 	// Pressed glass has a stronger reflection along each horizontal rib.
 	float ribs = pow(0.5 + 0.5 * cos(height * 37.7), 10.0);
 	vec3 cold_glass = mix(vec3(0.10, 0.16, 0.15), vec3(0.36, 0.48, 0.45), height);

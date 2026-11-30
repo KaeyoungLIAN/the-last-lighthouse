@@ -21,6 +21,7 @@ func build(world) -> void:
 		var p: Vector2 = w.POINTS[id]
 		var offset := Vector2(5,4) if id=="observatory" else Vector2(-3.8,4.6)
 		_sign(p+offset,Survey.REGION_NAMES[id])
+	preload("settled_coast.gd").new().build(w)
 
 func _sign(p: Vector2, caption: String) -> void:
 	var o: Vector3 = w._point(p.x,p.y)
@@ -44,7 +45,7 @@ func _sign(p: Vector2, caption: String) -> void:
 
 func _highmoor() -> void:
 	var o: Vector3 = w._point(-10,-102)
-	var marker := preload("res://art/greybay/moor_triangulation.glb").instantiate() as Node3D
+	var marker := preload("res://assets/environment/architecture/small_structures/ENV_Survey_MoorBeacon_01.glb").instantiate() as Node3D
 	marker.position = o
 	w.add_child(marker)
 	w.block_disc(o,1.7,3.8)
@@ -54,14 +55,14 @@ func _highmoor() -> void:
 
 func _observatory() -> void:
 	var o: Vector3 = w._point(77,-122)
-	var landmark := preload("res://art/outer_coast/star_survey.glb").instantiate() as Node3D
+	var landmark := preload("res://assets/environment/architecture/public_buildings/ENV_Observatory_Armillary_01.glb").instantiate() as Node3D
 	landmark.position = o
 	w.add_child(landmark)
 	w.block_disc(o,2.9,4.0)
 
 func _mill() -> void:
 	var o: Vector3 = w._point(155,-64)
-	var landmark := preload("res://art/outer_coast/windmill.glb").instantiate() as Node3D
+	var landmark := preload("res://assets/environment/architecture/public_buildings/ENV_Mill_Windward_01.glb").instantiate() as Node3D
 	landmark.position = o
 	landmark.get_node("SailWheel").set_script(preload("mill_sails.gd"))
 	w.add_child(landmark)
@@ -75,17 +76,17 @@ func _mill() -> void:
 
 
 func _port() -> void:
-	w._house(Vector2(211,26),6.7,4.1,w.SAIL_LOFT)
-	w._house(Vector2(198,17),4.7,3.6,w.POTTER_COTTAGE)
+	w._house(Vector2(211,26),w.SAIL_LOFT)
+	w._house(Vector2(198,17),w.POTTER_COTTAGE)
 	# Moor the lugger in the deep channel. The water node follows the tide.
-	var lugger := preload("res://art/greybay/harbor_lugger.glb").instantiate() as Node3D
+	var lugger := preload("res://assets/environment/harbor/boats/ENV_Boat_Lugsail_01.glb").instantiate() as Node3D
 	lugger.position = Vector3(203.4,-.23,8.35)
 	lugger.rotation.y = 1.88
 	lugger.scale = Vector3.ONE * 1.63
 	w._water.add_child(lugger)
-	var jetty := preload("harbor_jetty.gd").new()
+	var jetty := preload("res://assets/environment/harbor/docks/ENV_Dock_OuterLanding_01.glb").instantiate() as Node3D
 	jetty.name = "HarborJetty"
-	jetty.position = Vector3(207,2.13,13.33)
+	jetty.position = Vector3(207,2.24,13.33)
 	w.add_child(jetty)
 	var deck := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -93,7 +94,7 @@ func _port() -> void:
 	deck.shape = shape
 	deck.position = Vector3(207,2.13,13.33)
 	w._solid.add_child(deck)
-	var crane := preload("res://art/greybay/harbor_davit.glb").instantiate() as Node3D
+	var crane := preload("res://assets/environment/harbor/harbor_props/ENV_Crane_TideDavit_01.glb").instantiate() as Node3D
 	crane.position = w._point(211,17)
 	w.add_child(crane)
 
@@ -101,13 +102,13 @@ func _saltworks() -> void:
 	for j in 2:
 		for i in 3:
 			var q: Vector3 = w._point(115+i*6.4,92+j*5.5)
-			var pan := preload("res://art/greybay/evaporation_pan.glb").instantiate() as Node3D
+			var pan := preload("res://assets/environment/harbor/harbor_props/ENV_Saltbed_Sluice_01.glb").instantiate() as Node3D
 			pan.position = q
 			pan.rotation.y = PI if (i+j)%2 else 0.0
 			w.add_child(pan)
 			w.block_box(q,5.52,4.60,.32)
 	for i in 5:
-		var heap := preload("res://art/greybay/salt_harvest.glb").instantiate() as Node3D
+		var heap := preload("res://assets/environment/harbor/harbor_props/ENV_Salt_Barrow_01.glb").instantiate() as Node3D
 		heap.position = w._point(105+i*1.8,95)
 		heap.rotation.y = i*.67
 		heap.scale = Vector3.ONE * (1.0 + .065*sin(i*1.74))
@@ -115,7 +116,7 @@ func _saltworks() -> void:
 
 func _bell() -> void:
 	var o: Vector3 = w._point(64,119)
-	var landmark := preload("res://art/outer_coast/cape_bell.glb").instantiate() as Node3D
+	var landmark := preload("res://assets/environment/architecture/small_structures/ENV_Signal_CapeBell_01.glb").instantiate() as Node3D
 	landmark.position = o
 	w.add_child(landmark)
 	w.block_box(o,4.6,1.15,5.7)

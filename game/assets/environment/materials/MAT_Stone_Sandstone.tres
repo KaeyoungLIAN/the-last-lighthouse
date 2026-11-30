@@ -1,0 +1,11 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/environment/materials/brushes/Mineral.png" id="1"]
+
+[resource]
+resource_name = "MAT_Stone_Sandstone"
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.764706, 0.682353, 0.552941, 1)
+roughness = 0.93
+metallic = 0
+albedo_texture = ExtResource("1")

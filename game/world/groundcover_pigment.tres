@@ -1,0 +1,7 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/environment/materials/pigment.gdshader" id="1"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/pigment_response = 0.62

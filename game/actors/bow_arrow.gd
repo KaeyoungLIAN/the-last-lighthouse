@@ -1,6 +1,6 @@
 extends Node3D
 ## A swept shot uses the same solid-world mask as the keeper's melee sight check.
-const Art = preload("actor_art.gd")
+const Fittings = preload("equipment_art.gd")
 var keeper
 var velocity := Vector3.ZERO
 var remaining := 1.4
@@ -12,11 +12,7 @@ func launch(owner_actor, origin: Vector3, direction: Vector3, strength: float) -
 	global_position = origin
 	velocity = direction * lerpf(28,40,strength)
 	damage = lerpf(11,21,strength)
-	Art.rod(self,Vector3(0,0,.42),Vector3(0,0,-.15),.025,.018,"b7844d")
-	Art.rod(self,Vector3(0,0,-.12),Vector3(0,0,-.28),.065,.004,"b8d7d3")
-	for i in 3:
-		var fin := Art.block(self,Vector3(0,0,.35),Vector3(.10,.018,.14),"eac78b")
-		fin.rotation.z = i*PI/3
+	Fittings.attach(self,"ReedArrow")
 	look_at(origin+direction)
 
 func _physics_process(delta: float) -> void:

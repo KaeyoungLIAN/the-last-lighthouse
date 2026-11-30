@@ -8,8 +8,8 @@ from PIL import Image, ImageDraw
 
 
 SIZE = 1024
-rng = Random(19304)
-noise = np.random.default_rng(184)
+rng = Random(116711)
+noise = np.random.default_rng(91520)
 y, x = np.mgrid[0:SIZE, 0:SIZE] / SIZE
 
 
@@ -45,18 +45,18 @@ def dab(draw, cx, cy, a, shape, value):
 def grass():
     surface = ground_wash(28)
     draw = ImageDraw.Draw(surface)
-    for _ in range(1580):
+    for _ in range(1070):
         cx, cy = rng.uniform(0, SIZE), rng.uniform(0, SIZE)
-        direction = rng.uniform(0, 2*pi)
-        blades = rng.randrange(3, 8)
+        direction = -.62 + .70*sin(2*pi*cy/SIZE) + .43*sin(4*pi*cx/SIZE) + rng.gauss(0, .36)
+        blades = rng.randrange(3, 6)
         for k in range(blades):
-            length = rng.uniform(8, 24)
+            length = rng.uniform(9, 30)
             w = rng.uniform(1.4, 3.7)
             offset = (k/(blades-1)-.5)
             shape = [(0, -w*.3), (.60*length, -w*.8), (length, -w*.95),
                      (.57*length, w*.48), (.13*length, w*.56)]
             angle = direction + offset*rng.uniform(.9, 2.4)
-            tone = rng.randint(55, 97) if k%3==0 else rng.randint(149, 200)
+            tone = rng.randint(75, 104) if k%3==0 else rng.randint(147, 188)
             dab(draw, cx+offset*4, cy+offset*2, angle, shape, tone)
     return surface
 
@@ -100,25 +100,37 @@ def paving():
     crown = Image.new("L", (SIZE, SIZE), 0)
     tint = Image.new("L", (SIZE, SIZE), 110)
     crown_draw, tint_draw = ImageDraw.Draw(crown), ImageDraw.Draw(tint)
-    for row in range(10):
-        cuts = [(i + .50*(row%2) + rng.uniform(-.17,.17))*SIZE/8 for i in range(8)]
-        for i, start in enumerate(cuts):
-            end = cuts[(i+1)%8] + (SIZE if i==7 else 0)
-            cx,cy = ((start+end)*.5)%SIZE,(row+.5)*SIZE/10
-            w,h = (end-start)*.5-2.5,SIZE/20-3
-            bevel = [rng.uniform(4,14) for k in range(8)]
-            outline = [(-w+bevel[0],-h), (w-bevel[1],-h), (w,-h+bevel[2]),
-                       (w,h-bevel[3]),(w-bevel[4],h),(-w+bevel[5],h),
-                       (-w,h-bevel[6]),(-w,-h+bevel[7])]
-            tilt = rng.uniform(-.027,.027)
-            dab(crown_draw,cx,cy,tilt,outline,105)
-            dab(tint_draw,cx,cy,tilt,outline,rng.randint(54,203))
-            apex=[(u*.96,v*.945) for u,v in outline]
-            dab(crown_draw,cx-1,cy-1,tilt,apex,244)
-            if rng.random()<.28:
-                # A short, shallow fissure entering from a worn corner.
-                dab(crown_draw,cx,cy,tilt,[(w*.83,-h*.93),(w*.57,-h*.50),
-                    (w*.57,-h*.39),(w*.20,-h*.17),(w*.52,-h*.48)],154)
+    # One horizontal pair and one vertical pair in each four-cell diagonal.
+    # Adjacent courses lock like a herringbone quay, including across UV seams.
+    unit = SIZE / 12
+    for row in range(12):
+        for col in range(12):
+            course = (row + col) % 4
+            if course not in (0, 2):
+                continue
+            long, short = unit - 2.8, unit * .5 - 2.8
+            upright = course == 2
+            cx = ((col + (.5 if upright else 1)) * unit) % SIZE
+            cy = ((row + (1 if upright else .5)) * unit) % SIZE
+            angle = (pi * .5 if upright else 0) + rng.uniform(-.015, .015)
+            clip = [rng.uniform(3.5, 11.0) for _ in range(8)]
+            stone = [(-long+clip[0],-short),(long-clip[1],-short),
+                     (long,-short+clip[2]),(long,short-clip[3]),
+                     (long-clip[4],short),(-long+clip[5],short),
+                     (-long,short-clip[6]),(-long,-short+clip[7])]
+            pigment = rng.randrange(62, 199)
+            dab(crown_draw,cx,cy,angle,stone,116)
+            dab(tint_draw,cx,cy,angle,stone,pigment)
+            face = [(u*.976,v*.944) for u,v in stone]
+            dab(crown_draw,cx-.9,cy-1.3,angle,face,245)
+            # Light mineral beds turn with each stone, independent of the wash.
+            for _ in range(rng.randrange(2, 6)):
+                start_x = rng.uniform(-long*.88, long*.24)
+                start_y = rng.uniform(-short*.7, short*.65)
+                length = rng.uniform(9, long*.52)
+                mark = [(start_x,start_y),(start_x+.42*length,start_y-1.8),
+                        (start_x+length,start_y-.8),(start_x+.51*length,start_y+1.8)]
+                dab(tint_draw,cx,cy,angle,mark,min(250,pigment+rng.randrange(9,33)))
     return Image.merge("RGB",(crown,tint,ground_wash(41)))
 
 

@@ -6,6 +6,7 @@ signal combat_cue(cue: String)
 signal technique_landed(target: Node3D)
 
 const Art = preload("actor_art.gd")
+const Fittings = preload("equipment_art.gd")
 const KeeperModel = preload("keeper_model.gd")
 const SWING_TIMES := [0.42,0.46,0.64]
 const SWING_DAMAGE := [15.0,19.0,29.0]
@@ -15,7 +16,7 @@ const CAMERA_LENGTH := 5.25
 const BowArrow = preload("bow_arrow.gd")
 const QUIVER := 12
 const NET_STROKE := .61
-var _net := preload("res://art/greybay/field_net.glb").instantiate() as Node3D
+var _net := preload("res://assets/environment/harbor/fishing_equipment/ENV_Net_Dip_01.glb").instantiate() as Node3D
 var _net_left := 0.0
 var _net_yaw := 0.0
 var _net_caught := false
@@ -116,10 +117,7 @@ func get_forward() -> Vector3:
 func _build_bow() -> void:
 	model.sword_arm.add_child(_bow)
 	_bow.position = Vector3(0,-.42,-.10)
-	for side: float in [-1.0,1.0]:
-		Art.rod(_bow,Vector3.ZERO,Vector3(.035,side*.32,-.12),.05,.035,"a47c4a")
-		Art.rod(_bow,Vector3(.035,side*.32,-.12),Vector3(.04,side*.56,.11),.037,.018,"b7a36f")
-		Art.rod(_bow,Vector3(.04,side*.56,.11),Vector3(.04,0,.15),.011,.009,"ddd8b9")
+	Fittings.attach(_bow,"ReedBow")
 	_bow.hide()
 	add_child(_shots)
 	_shots.top_level = true

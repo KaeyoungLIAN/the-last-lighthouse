@@ -1,10 +1,8 @@
 extends Node3D
 
 const Art = preload("actor_art.gd")
-const CAST := preload("res://art/cast/keeper.glb")
-const LEATHER := "754434"
-const NAVY := "263d4b"
-const BRASS := "e3b75d"
+const Fittings = preload("equipment_art.gd")
+const CAST := preload("res://assets/cast/islanders/CHR_LanternKeeper_01.glb")
 
 var body: Node3D
 var legs: Array[Node3D] = []
@@ -43,13 +41,14 @@ func _ready() -> void:
 	scarf.reparent(body, false)
 	scarf.position = Vector3(.135, 1.52, .125)
 	scarf.rotation.z = .28
-	pauldron = Art.taper(sword_arm,Vector3(0.035,-0.01,0),0.205,0.131,0.18,"6d8281")
+	pauldron = Fittings.attach(sword_arm,"Shoulder",Vector3(.035,-.01,0))
 	pauldron.visible = false
 	lantern = cast.get_node("LampCage")
 	lantern.reparent(lamp_arm, false)
 	lantern.position = Vector3(-.03, -.44, -.09)
 	cast.free()
-	flame = Art.taper(lantern,Vector3(0,-0.275,0),0.102,0.115,0.216,"ffca70",12,true)
+	Fittings.attach(lantern,"Wick")
+	flame = Fittings.attach(lantern,"Flame")
 	light = OmniLight3D.new()
 	lantern.add_child(light)
 	light.position.y = -0.29
@@ -64,15 +63,8 @@ func _ready() -> void:
 	beam.spot_angle = 35
 	beam.spot_range = 7.5
 	var hilt := Art.joint(sword_arm,Vector3(0,-0.46,-0.08))
-	Art.rod(hilt,Vector3(0,0,0.11),Vector3(0,0,-0.12),0.041,0.038,LEATHER)
-	Art.block(hilt,Vector3(0,0,-0.14),Vector3(0.25,0.048,0.055),BRASS)
-	blade = Art.taper(hilt,Vector3(0,0,-0.49),0.076,0.012,0.69,"d5e3df",4)
-	blade.rotation.x = -PI/2
-	blade.scale.z = 0.36
-	spear = Art.joint(hilt,Vector3.ZERO)
-	Art.rod(spear,Vector3(0,0,0.34),Vector3(0,0,-0.89),0.033,0.03,LEATHER)
-	Art.rod(spear,Vector3(0,0,-0.86),Vector3(0,0,-1.22),0.072,0.004,"c8d8d5")
-	Art.rod(spear,Vector3(0,0,-0.9),Vector3(-0.11,0,-0.77),0.041,0.012,"acbdb8")
+	blade = Fittings.attach(hilt,"KeeperBlade")
+	spear = Fittings.attach(hilt,"TideLance")
 	spear.visible = false
 
 func _build_slash_trail() -> void:
@@ -133,6 +125,7 @@ func animate(delta: float, speed: float, mode: int, slash: float, rolling: float
 	blade.visible = not upgraded
 	spear.visible = upgraded
 	pauldron.visible = armored
-	flame.material_override = Art.surface("ffca70",true) if mode>0 else Art.surface("766651")
+	flame.visible = mode > 0
+	flame.rotation.z = .039*sin(step_phase*1.85)
 	light.visible = mode>0
 	beam.visible = mode==2

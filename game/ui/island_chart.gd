@@ -2,13 +2,15 @@ extends Control
 ## North-up survey chart, shared by the field HUD and the island map.
 
 const Island := preload("res://world/world.gd")
+const Plan := preload("res://world/graybay_plan.gd")
 const Geo := preload("res://world/expedition_geography.gd")
 const Voyage := preload("res://expedition_voyage.gd")
 const CORE_NAMES := {"village":"灰湾村", "forest":"雾根林", "beach":"月牙滩", "lake":"镜湖", "volcano":"赤炉火山", "tower":"望潮岬"}
-const SEA := Color("#193941")
-const LAND := Color("#445d57")
-const INK := Color("#9cb3a6")
-const GOLD := Color("#f0c477")
+const Instruments := preload("res://ui/lighthouse_mark.gd")
+const SEA := Color("#193d46")
+const LAND := Color("#768578")
+const INK := Color("#c4c5a1")
+const GOLD := Color("#f5cb8c")
 var names := CORE_NAMES.merged(Island.Survey.REGION_NAMES)
 var expanded := false
 var regional_chart := false
@@ -17,6 +19,9 @@ var chart_rect := Rect2()
 var world_rect := Island.Survey.CHART_BOUNDS
 static var terrain_ink: ImageTexture
 static var water_edges: Array[PackedVector2Array]
+static var quarter_bounds := Rect2()
+static var quarter_lots: Array[PackedVector2Array]
+static var quarter_piers: Array[PackedVector2Array]
 
 func update_chart(data: Dictionary) -> void:
 	view = data
@@ -49,6 +54,12 @@ func _draw() -> void:
 		draw_line(Vector2(x,0),Vector2(x,size.y),Color(0.73,0.84,0.79,0.07))
 	for y in range(0,ceili(size.y),grid):
 		draw_line(Vector2(0,y),Vector2(size.x,y),Color(0.73,0.84,0.79,0.07))
+	if large:
+		# Bearings run beneath the coast and roads, like a pilot's portolan.
+		var origin:=Vector2(size.x*.12,size.y*.81)
+		for j in 12:
+			draw_line(origin,origin+Vector2.RIGHT.rotated(j*TAU/12.0)*size.length(),Color("#dfc79714"),1,true)
+		draw_arc(origin,18,0,TAU,40,Color("#dfc7971e"),1,true)
 	_draw_expedition_land()
 	_draw_island(pts)
 	_draw_expedition_routes()
@@ -96,9 +107,9 @@ func _draw() -> void:
 	if library_point is Vector2 and world_rect.has_point(library_point):
 		var book:=project(library_point)
 		var glyph:=Vector2(6.,4.) if large else Vector2(4.,3.)
-		draw_rect(Rect2(book-glyph-Vector2.ONE,glyph*2+Vector2.ONE*2),SEA)
-		draw_rect(Rect2(book-glyph,glyph*2),Color("ffe3ad"))
-		draw_line(book+Vector2(0,-glyph.y),book+Vector2(0,glyph.y),SEA,1.5)
+		draw_circle(book,glyph.x+2,SEA)
+		for side in [-1.,1.]:
+			draw_colored_polygon(PackedVector2Array([book+Vector2(side,-glyph.y*.65),book+Vector2(side*glyph.x,-glyph.y),book+Vector2(side*glyph.x,glyph.y*.52),book+Vector2(side,glyph.y)]),GOLD)
 		if large and regional_chart:
 			draw_string_outline(get_theme_default_font(),book+Vector2(8,-8),"图书馆",HORIZONTAL_ALIGNMENT_LEFT,-1,14,4,SEA)
 			draw_string(get_theme_default_font(),book+Vector2(8,-8),"图书馆",HORIZONTAL_ALIGNMENT_LEFT,-1,14,GOLD)
@@ -120,11 +131,18 @@ func _draw() -> void:
 	var arrow := PackedVector2Array([tip+forward*rad,tip-forward*rad*.7+side*rad*.65,tip-forward*rad*.3,tip-forward*rad*.7-side*rad*.65])
 	draw_circle(tip,rad+2,Color("#18333a"))
 	draw_colored_polygon(arrow,Color("#fff2b1"))
-	draw_string(get_theme_default_font(),Vector2(8,18),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,13,GOLD)
+	var radius:=13.0 if large else 8.0
+	var compass:=Vector2(24,33) if large else Vector2(14,23)
+	draw_circle(compass,radius+2,Color("#17383fdb"))
+	Instruments.rose(self,compass,radius,GOLD)
+	draw_string(get_theme_default_font(),compass-Vector2(4,radius+2),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,12 if large else 10,GOLD)
 	if large:
-		draw_line(Vector2(13,22),Vector2(13,36),GOLD,1.5)
-		draw_line(Vector2(13,22),Vector2(10,27),GOLD,1.5)
-		draw_line(Vector2(13,22),Vector2(16,27),GOLD,1.5)
+		var rim:=Rect2(Vector2(1,1),size-Vector2(2,2))
+		draw_rect(rim,Color("#9aab9591"),false,1,true)
+		for x in range(12,ceili(size.x)-4,12):
+			var depth:=6 if x%60==0 else 3
+			draw_line(Vector2(x,1),Vector2(x,depth),Color("#d1c297ac"),1)
+			draw_line(Vector2(x,size.y-1),Vector2(x,size.y-depth),Color("#d1c297ac"),1)
 
 func _draw_expedition_land() -> void:
 	if terrain_ink==null:
@@ -158,7 +176,13 @@ static func _paint_land() -> ImageTexture:
 				color.r+=pigment.r*weight
 				color.g+=pigment.g*weight
 				color.b+=pigment.b*weight
-			if coast<5.: color=color.lerp(INK,.68)
+			var grain := .018*(sin(p.x*.73+p.y*.33)+cos(p.y*.61-p.x*.21))
+			color = color.lightened(maxf(grain,0.)).darkened(maxf(-grain,0.))
+			if coast<4.8:
+				color=color.lerp(INK,.75)
+			elif coast<32.:
+				var engraving := 1.0-smoothstep(.2,1.8,absf(fposmod(coast,9.)-4.5))
+				color=color.lerp(SEA,engraving*.18)
 			image.set_pixel(x,y,color)
 	return ImageTexture.create_from_image(image)
 
@@ -237,16 +261,23 @@ func _draw_commissions() -> void:
 			draw_string(font,origin,str(target.number),HORIZONTAL_ALIGNMENT_LEFT,-1,12,ink)
 
 func _draw_marker(p: Vector2, id: String, rad: float) -> void:
-	draw_circle(p,rad+1.8,Color("#1c3233"))
+	draw_circle(p,rad+1.9,SEA)
+	var ink:=Color("#f5e9c8")
 	match id:
 		"village":
-			draw_colored_polygon(PackedVector2Array([p+Vector2(-rad,0),p+Vector2(0,-rad),p+Vector2(rad,0),p+Vector2(rad*.7,rad*.8),p+Vector2(-rad*.7,rad*.8)]),Color("#dce5d3"))
+			draw_colored_polygon(PackedVector2Array([p+Vector2(-rad,0),p+Vector2(0,-rad*.83),p+Vector2(rad,0)]),GOLD)
+			draw_rect(Rect2(p+Vector2(-rad*.65,0),Vector2(rad*1.3,rad*.77)),ink)
+			draw_rect(Rect2(p+Vector2(-rad*.13,rad*.36),Vector2(rad*.3,rad*.46)),SEA)
 		"tower":
-			draw_colored_polygon(PackedVector2Array([p+Vector2(0,-rad),p+Vector2(rad,rad),p+Vector2(-rad,rad)]),Color("#f3ca83"))
+			draw_colored_polygon(PackedVector2Array([p+Vector2(-rad*.28,-rad*.4),p+Vector2(rad*.28,-rad*.4),p+Vector2(rad*.58,rad*.82),p+Vector2(-rad*.58,rad*.82)]),ink)
+			draw_line(p+Vector2(-rad*.62,-rad*.52),p+Vector2(rad*.62,-rad*.52),GOLD,1.3,true)
+			draw_circle(p+Vector2(0,-rad*.8),maxf(1.,rad*.22),GOLD)
 		"forest":
-			draw_circle(p,rad,Color("#cdd4aa"))
+			draw_colored_polygon(PackedVector2Array([p+Vector2(0,-rad),p+Vector2(rad*.85,rad*.5),p+Vector2(-rad*.85,rad*.5)]),Color("#bdd5bc"))
+			draw_line(p+Vector2(0,rad*.4),p+Vector2(0,rad*.9),ink,1,true)
 		_:
 			draw_colored_polygon(PackedVector2Array([p+Vector2(0,-rad),p+Vector2(rad,0),p+Vector2(0,rad),p+Vector2(-rad,0)]),Color("#c7dad7"))
+			if expanded: draw_circle(p,rad*.32,SEA)
 
 func _ellipse(center: Vector2, radii: Vector2) -> PackedVector2Array:
 	var ring := PackedVector2Array()
@@ -288,10 +319,62 @@ func _draw_island(pts: Dictionary) -> void:
 			for tree in [Vector2(-45,-24),Vector2(-40,-26),Vector2(-38,-22),Vector2(-53,-12),Vector2(-21,-31),Vector2(-25,-28)]:
 				var t := project(tree)
 				draw_polyline(PackedVector2Array([t+Vector2(-3,2),t+Vector2(0,-4),t+Vector2(3,2)]),INK,1.3,true)
-		if known.has("village") and pts.has("village"):
-			for offset in [Vector2(4,8),Vector2(8,10),Vector2(10,6)]:
-				draw_rect(Rect2(project(pts.village+offset),Vector2(5,3)),INK)
+	if (not expanded or regional_chart) and pts.has("village") and ("village" in known or names.village in known):
+		_draw_quarters()
 	if expanded and known.has("volcano"):
 		for radius in [6,10,14]:
 			draw_polyline(_ellipse(Vector2(52,-49),Vector2(radius,radius*.72)),Color("#9b8f71"),1.0,true)
+
+static func _survey_quarters() -> void:
+	quarter_bounds=Rect2(Plan.LANES[0][0],Vector2.ZERO)
+	for lane: Array in Plan.LANES:
+		for p: Vector2 in lane: quarter_bounds=quarter_bounds.expand(p)
+	for reach: Array in Plan.PILINGS:
+		var a: Vector2=reach[0]
+		var b: Vector2=reach[1]
+		var side:=a.direction_to(b).orthogonal()*float(reach[2])
+		var deck:=PackedVector2Array([a-side,b-side,b+side,a+side])
+		quarter_piers.append(deck)
+		for p in deck: quarter_bounds=quarter_bounds.expand(p)
+	for plot: Array in Plan.PLOTS:
+		var center:=Vector2(plot[1],plot[2])
+		var half: Vector2=Plan.BUILDING_SIZES[plot[0]]*float(plot[4])*.5
+		# Projecting Godot's +Z onto the downward chart axis reverses the yaw sign.
+		var yaw:=-deg_to_rad(float(plot[3]))
+		var outline:=PackedVector2Array()
+		for corner in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
+			var p:=center+(half*Vector2(corner)).rotated(yaw)
+			outline.append(p)
+			quarter_bounds=quarter_bounds.expand(p)
+		quarter_lots.append(outline)
+	quarter_bounds=quarter_bounds.grow(2)
+
+func _project_path(path: PackedVector2Array) -> PackedVector2Array:
+	var result:=PackedVector2Array()
+	for p in path: result.append(project(p))
+	return result
+
+func _draw_quarters() -> void:
+	if quarter_lots.is_empty(): _survey_quarters()
+	if not world_rect.intersects(quarter_bounds): return
+	var pixels_per_metre:=chart_rect.size.x/world_rect.size.x
+	for i in Plan.LANES.size():
+		var lane:=_project_path(PackedVector2Array(Plan.LANES[i]))
+		var width:=maxf(.85,float(Plan.WIDTHS[i])*pixels_per_metre)
+		draw_polyline(lane,Color("807b62"),width+1.,true)
+		draw_polyline(lane,Color("d2bf95"),width,true)
+	for deck in quarter_piers:
+		var outline:=_project_path(deck)
+		draw_colored_polygon(outline,Color("bd9d76"))
+		outline.append(outline[0])
+		draw_polyline(outline,Color("745f50"),.8,true)
+	for i in quarter_lots.size():
+		var roof:=_project_path(quarter_lots[i])
+		var kind: String=Plan.PLOTS[i][0]
+		var color:=Color("967460") if kind in ["row","kitchen"] else Color("567b78")
+		draw_colored_polygon(roof,color)
+		if roof[1].distance_squared_to(roof[0])>=36.:
+			draw_line(roof[0].lerp(roof[3],.5),roof[1].lerp(roof[2],.5),color.lightened(.25),.8,true)
+		roof.append(roof[0])
+		draw_polyline(roof,Color("394e49"),.8,true)
 

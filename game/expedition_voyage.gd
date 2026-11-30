@@ -34,10 +34,10 @@ func build(game) -> void:
 	var at: Vector3 = game._ground(game.sites[DESK])
 	var desk := Art.joint(self,at + Vector3(.70,0,-.6))
 	desk.rotation.y = -.18
-	var chart := preload("res://art/greybay/voyage_chart.glb").instantiate() as Node3D
+	var chart := preload("res://assets/environment/props/furniture/ENV_Desk_Chartmakers_01.glb").instantiate() as Node3D
 	chart.name = "GreybayChartTable"
 	desk.add_child(chart)
-	var landing_net := preload("res://art/greybay/field_net.glb").instantiate() as Node3D
+	var landing_net := preload("res://assets/environment/harbor/fishing_equipment/ENV_Net_Dip_01.glb").instantiate() as Node3D
 	landing_net.name = "HangingDipNet"
 	desk.add_child(landing_net)
 	landing_net.position = Vector3(.57,.906,.552)

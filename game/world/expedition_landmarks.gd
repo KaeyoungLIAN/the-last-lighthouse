@@ -2,6 +2,11 @@ extends RefCounted
 ## Silhouettes, local building traditions and midsize landscape props for the six expedition routes.
 const G := preload("expedition_geography.gd")
 const ACCENTS := {"snow":"#c67555","tide":"#689995","volcano":"#b78154","desert":"#b76653","lake":"#759ba2","forest":"#a29860"}
+const CoastForms = preload("expedition_formations.gd")
+const BELL := preload("res://assets/environment/architecture/small_structures/ENV_Signal_CapeBell_01.glb")
+const WRECK := preload("res://assets/environment/harbor/boats/ENV_Boat_StormWreck_01.glb")
+const SKIFF := preload("res://assets/environment/harbor/boats/ENV_Boat_LakeTender_01.glb")
+const DOCK := preload("res://assets/environment/harbor/docks/ENV_Dock_OuterLanding_01.glb")
 var w
 var rng := RandomNumberGenerator.new()
 var _flag_mesh: ArrayMesh
@@ -29,8 +34,13 @@ func build(world) -> void:
 func _at(p: Vector2) -> Vector3:
 	return w._point(p.x,p.y)
 
-func _box(o: Vector3,offset: Vector3,dims: Vector3,tint: String,yaw:=0.0) -> void:
-	w.model("box",o+offset,dims,tint,yaw)
+func _place(scene: PackedScene, at: Vector3, yaw: float = 0.0, dimensions := Vector3.ONE) -> Node3D:
+	var instance := scene.instantiate() as Node3D
+	instance.position = at
+	instance.rotation.y = yaw
+	instance.scale = dimensions
+	w.add_child(instance)
+	return instance
 
 func _beam(a: Vector3,b: Vector3,radius: float,tint: String,form:="box") -> void:
 	var d:=b-a
@@ -44,6 +54,9 @@ func _rock(p: Vector2,dims: Vector3,tint: String,top:="#a6aaa0",angle:=0.0) -> v
 	if p.y < -185 and p.x < -70:
 		model_name = "SnowStone"
 		modulation = Color(top).lightened(.60)
+	elif p.x>225 and p.y>195:
+		model_name = "DuneStone"
+		modulation = Color.WHITE
 	elif p.y > 190 and p.x < -70:
 		model_name = "LavaStone"
 		modulation = Color.WHITE
@@ -77,10 +90,8 @@ func _shelter(id: String) -> void:
 		w.model("box",q,Vector3(.38,.85,.055),ACCENTS[id] if j%2==0 else "#d2bf93",yaw+PI*.5)
 	w._barrel(o,side.x*3.25,side.z*3.25)
 	var hearth:=_at(at+Vector2(side.x,side.z)*3.55)
-	w.model("8_93",hearth+Vector3.UP*.24,Vector3(.83,.49,.83),"#666b62",yaw)
-	w.model("6_22",hearth+Vector3.UP*.62,Vector3(.38,.64,.40),"#efa85c",yaw,true)
-	for i in 4:
-		w.model("box",hearth+Vector3.UP*.50,Vector3(1.10,.11,.15),"#735a43",i*1.10)
+	w.model("CampHearth",hearth,Vector3.ONE,"#ffffff",yaw)
+	w.model("HearthFlame",hearth+Vector3.UP*.22,Vector3.ONE,"#ffffff",yaw)
 	_marker(id,G.ENTRANCES[id],G.ZONES[id],true)
 
 func _well(o: Vector3) -> void:
@@ -172,16 +183,10 @@ func _snow() -> void:
 
 func _tidal_shore() -> void:
 	var o:=_at(Vector2(-246,17))
-	for k in 11:
-		var x:=(k-5)*.91
-		var width:=2.31*(1.0-.70*pow(absf(x)/4.58,2))
-		_box(o,Vector3(x,.23,0),Vector3(.88,.43,width*1.72),"#927255")
-		for sig:float in [-1.0,1.0]:
-			_beam(o+Vector3(x,.21,sig*width*.45),o+Vector3(x,1.12+.28*sin(k*1.8),sig*width),.17,"#806049")
-			if k%4!=1: _box(o,Vector3(x,.57,sig*width*.86),Vector3(.95,.31,.17),"#9c7854")
-	_beam(o+Vector3(.3,.24,0),o+Vector3(-1.25,6.10,.66),.19,"#706148","7_65")
-	_beam(o+Vector3(-2.63,4.41,.54),o+Vector3(1.42,4.56,.46),.12,"#977858")
-	_beam(o+Vector3(-1.2,5.95,.64),o+Vector3(3.9,.60,1.2),.024,"#786c56")
+	# The keel is lodged on a submerged skerry with its starboard strakes above high tide.
+	w.model("ShoreStone",o,Vector3(2.43,1.25,.93),"#bac3b4",.11)
+	var wreck := _place(WRECK,Vector3(o.x,maxf(o.y,-.27),o.z),PI*.5,Vector3(2.75,3.35,2.53))
+	wreck.rotation.z = -.24
 	for j in 17:
 		var p:=Vector2(-329+rng.randf_range(-47,24),32+rng.randf_range(-15,47))
 		_rock(p,Vector3(rng.randf_range(1.7,5.3),rng.randf_range(.8,2.38),rng.randf_range(1.2,2.7)),"#6e7873","#a8aaa0",rng.randf()*TAU)
@@ -190,14 +195,17 @@ func _tidal_shore() -> void:
 	_beam(anchor+Vector3(-.95,.95,-.06),anchor+Vector3(1.55,.38,.14),.24,"#576065")
 
 func _volcanic_field() -> void:
-	for i in 170:
-		var centers: Array[Vector2]=[Vector2(-274,330),Vector2(-264,287),Vector2(-183,318),Vector2(-290,377)]
-		var p:Vector2=centers[i%4]+Vector2(rng.randf_range(-9,9),rng.randf_range(-9,9))
-		if w._road_distance(p)<4.6 or p.distance_to(G.ARENAS.volcano)<15:continue
-		var o:=_at(p)
-		var h:=rng.randf_range(1.55,7.4)
-		w.model("6_100",o+Vector3.UP*h*.42,Vector3(.88,h,.88),"#64616b" if i%3 else "#79717a",PI/6)
-		w.model("6_89",o+Vector3.UP*h*.94,Vector3(.89,h*.065,.89),"#8a7a76",PI/6)
+	for center: Vector2 in [Vector2(-274,330),Vector2(-264,287),Vector2(-183,318),Vector2(-290,377)]:
+		for j in 4:
+			var p:=center+Vector2.from_angle(j*2.4+center.x)*(2.2+j*1.6)
+			if w._road_distance(p)<6.2 or p.distance_to(G.ARENAS.volcano)<17: continue
+			var base:=_at(p)
+			# Extrude the basalt vertically from the local grade on each flank.
+			var dx:float=(w.ground_height(p.x+2.5,p.y)-w.ground_height(p.x-2.5,p.y))/5.0
+			var dz:float=(w.ground_height(p.x,p.y+2.5)-w.ground_height(p.x,p.y-2.5))/5.0
+			var pipes:=_place(CoastForms.BASALT,base-Vector3.UP*.42,j*1.37,Vector3(.61,.55+.13*j,.66))
+			var grade:=Basis(Vector3(1,dx,0),Vector3.UP,Vector3(0,dz,1))
+			pipes.basis=grade*pipes.basis
 	var flow:=SurfaceTool.new()
 	flow.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var mat:=ShaderMaterial.new()
@@ -237,38 +245,36 @@ func _volcanic_field() -> void:
 		w.model("7_91",_at(p)+Vector3.UP*.22,Vector3(3.9,.58,2.80),"#df7043",t,true)
 
 func _dunes() -> void:
-	for i in 23:
+	for i in 8:
 		var p:=Vector2(374+rng.randf_range(-9,23),312+rng.randf_range(0,20))
 		var h:=rng.randf_range(2.6,7.5)
-		var o:=_at(p)
-		w.model("6_69",o+Vector3.UP*h*.43,Vector3(2.6,h,1.9),"#ad8061",i*.76)
-		w.model("6_98",o+Vector3.UP*h*.83,Vector3(1.99,h*.13,1.52),"#d1ad81",i*.76)
-		w.model("6_61",o+Vector3.UP*h*.99,Vector3(2.13,h*.26,1.65),"#ba9470",i*.76)
-	var arch:=_at(Vector2(334,250))
-	for sig:float in [-1.0,1.0]:
-		w.model("7_72",arch+Vector3(sig*3.75,2.65,0),Vector3(1.8,5.8,1.28),"#aa795b",sig*.72)
-		w.model("7_91",arch+Vector3(sig*3.67,4.94,0),Vector3(1.61,.57,1.29),"#d3b385",sig*.72)
-	_beam(arch+Vector3(-3.6,5.70,0),arch+Vector3(-.1,6.68,.04),.89,"#c6a079","6_87")
-	_beam(arch+Vector3(.1,6.68,.04),arch+Vector3(3.6,5.65,0),.92,"#c6a079","6_87")
+		_place(CoastForms.MESA,_at(p),.37*i,Vector3(.62,h/7.4,.71))
+	# The eroded opening leans downwind and exposes bands of ochre inland.
+	var arch:=_place(CoastForms.ARCH,_at(Vector2(334,250)),.13,Vector3(.62,1.31,.95))
+	var sandstone:=ShaderMaterial.new()
+	sandstone.shader=preload("dune_strata.gdshader")
+	for stone: MeshInstance3D in arch.find_children("*","MeshInstance3D",true,false):
+		stone.material_override=sandstone
+		stone.extra_cull_margin=2.1
 
 func _lakeside() -> void:
 	var o:=_at(G.LAKE_ISLET+Vector2(2.8,-2.1))
-	w.model("8_93",o+Vector3.UP*.58,Vector3(2.55,1.16,2.38),"#92968a",PI/8)
-	w.model("box",o+Vector3.UP*2.35,Vector3(3.22,3.48,2.96),"#b9b49b")
-	w.model("box",o+Vector3.UP*4.12,Vector3(3.60,.34,3.40),"#878f87")
-	for x:float in [-1.42,1.42]:
-		for z:float in [-1.27,1.27]:
-			w.model("box",o+Vector3(x,5.68,z),Vector3(.34,3.0,.34),"#75877f")
-	w.model("8_56",o+Vector3.UP*5.45,Vector3(.85,1.45,.85),"#74968a")
-	w.model("8_89",o+Vector3.UP*4.80,Vector3(.99,.21,.99),"#9baf97")
-	w.model("4_10",o+Vector3.UP*8.40,Vector3(2.88,2.67,2.88),"#63828a",PI/4)
-	w.model("6_34",o+Vector3.UP*10.18,Vector3(.16,1.0,.16),"#a78b5e")
+	# A stone podium raises the station bell above the flood line.
+	for tier: Vector4 in [Vector4(.30,2.16,.78,1.87), Vector4(1.98,1.83,2.68,1.68),
+			Vector4(3.34,1.91,.20,1.76), Vector4(3.80,1.68,.78,1.59),
+			Vector4(4.32,1.94,.28,1.82)]:
+		w.model("8_96",o+Vector3.UP*tier.x,Vector3(tier.y,tier.z,tier.w),"#a4aaa0",PI/8)
+	for i in 4:
+		var a:=i*PI*.5
+		var outside:=Vector3(sin(a),0,cos(a))
+		w.model("LanternWindow",o+outside*1.61+Vector3.UP*1.14,Vector3(.79,.68,.73),"#b0ccc7",a)
+	_place(BELL,o+Vector3.UP*4.45,0.0,Vector3(1.04,1.08,1.00))
 	w.block_disc(o,1.48,7.0)
-	# The drowned settlement is legible from the western jetty, with the ridge and a broken gable above the water.
-	var lost:=Vector3(429.0,G.LAKE_LEVEL+.27,25.0)
-	w.model("roof",lost,Vector3(7.3,2.84,6.12),"#638082",-.36,false,.14)
-	w.model("box",lost+Vector3(2.79,.99,-1.45),Vector3(.83,2.65,.82),"#93978a",-.36,false,.11)
-	w.model("roof",Vector3(433,G.LAKE_LEVEL+.07,33),Vector3(4.9,1.56,3.90),"#80918c",-.41,false,-.13)
+	# Slipped roofs and a chimney break the surface over the drowned village.
+	var lost:=_place(w.SAIL_LOFT,Vector3(429,G.LAKE_LEVEL-3.88,25),-.36,Vector3(1.13,1.0,1.12))
+	lost.rotation.z=.14
+	lost=_place(w.FIELD_CABIN,Vector3(433,G.LAKE_LEVEL-3.18,33),-.41)
+	lost.rotation.z=-.13
 	_fishing_jetty()
 	_reed_banks()
 	for i in G.LAKE_BEACONS.size():
@@ -299,13 +305,23 @@ func _forest() -> void:
 		if w._road_distance(p)<2.2:continue
 		_rock(p,Vector3(rng.randf_range(.86,2.0),1.0,rng.randf_range(.8,1.7)),"#687567","#8ca16d",i)
 	var stump:=_at(Vector2(300,-235))
-	w.model("9_76",stump+Vector3.UP*1.13,Vector3(1.64,2.29,1.41),"#77654d",.3)
-	w.model("9_95",stump+Vector3.UP*2.30,Vector3(1.26,.08,1.07),"#b39c72",.3)
-	w.model("8_93",stump+Vector3.UP*2.36,Vector3(.79,.045,.69),"#897953",.3)
+	# Splintered heartwood, root flares and two shelf fungi on an old way tree.
+	w.model("9_72",stump+Vector3.UP*.88,Vector3(1.46,1.88,1.27),"#80634e",.13)
+	w.model("9_97",stump+Vector3.UP*1.84,Vector3(1.06,.08,.91),"#b9986b",.13)
+	for j in 9:
+		var a:=TAU*j/9
+		var radial:=Vector3(cos(a),0,sin(a))
+		_beam(stump+radial*.66+Vector3.UP*(.82+.19*cos(3*a)),
+				stump+radial*(1.72+.35*sin(2*a)),.31,"#806950","7_34")
+		if j%3!=0:
+			_beam(stump+radial*.88+Vector3.UP*1.52,
+					stump+radial*1.01+Vector3.UP*(2.20+.26*cos(a)),.19,"#a38769","6_12")
+	for j in 2:
+		w.model("7_56",stump+Vector3(.84,1.13-j*.40,.67+j*.19),Vector3(.35,.12,.26),"#c49672",j)
 
 func _cedar(p:Vector2,h:float) -> void:
 	var o:=_at(p)
-	w.model("Cedar",o,Vector3.ONE*h,"#ffffff",p.x)
+	w.model("Cedar",o,Vector3.ONE*(h / 5.0),"#ffffff",p.x)
 	w.block_disc(o,h*.064,h*.55)
 
 func _groves() -> void:
@@ -322,7 +338,7 @@ func _groves() -> void:
 				var h:=rng.randf_range(4.7,9.6)
 				match id:
 					"snow":
-						w.model("SnowFir",_at(p),Vector3.ONE*h,"#ffffff",p.x)
+						w.model("SnowFir",_at(p),Vector3.ONE*(h / 5.0),"#ffffff",p.x)
 					"forest": _cedar(p,h*1.5)
 					"lake": w._tree(p,h,true)
 					"desert":
@@ -347,13 +363,7 @@ func _fishing_jetty() -> void:
 	var v:=Vector3(side.x,0,side.y)
 	var land:=_at(anchor)
 	var quay:=Vector3(anchor.x,1.14,anchor.y)+f*8
-	for sign_:float in [-1.0,1.0]:
-		w.model("box",quay+v*sign_*1.16-f*1.5-Vector3.UP*.26,Vector3(.23,.39,5.6),"#675e4d",atan2(dir.x,dir.y))
-		for i in 4:
-			var pile:=quay+v*sign_*1.30+f*(i*1.55-3.3)
-			w.model("8_92",pile-Vector3.UP*.44,Vector3(.23,2.5,.23),"#716654")
-			w.model("8_99",pile+Vector3.UP*.58,Vector3(.24,.19,.24),"#b9a583")
-			w.model("8_99",pile+Vector3.UP*.36,Vector3(.24,.07,.24),"#8e9a83")
+	_place(DOCK,quay-f*1.5,atan2(dir.x,dir.y),Vector3(.72,1.0,.52))
 	# Nets hung to dry, with lower corks and a taut headline.
 	var rack:=land-v*3.9+f*.65
 	var left:=rack-f*2.1+Vector3.UP*2.21
@@ -365,19 +375,12 @@ func _fishing_jetty() -> void:
 		_beam(q,q+f*.54-Vector3.UP*1.30,.026,"#a99a76")
 		if i>1: _beam(q,q-f*.54-Vector3.UP*1.3,.026,"#a99a76")
 		if i%3==0:w.model("7_85",q-Vector3.UP*.08,Vector3(.105,.23,.12),"#ae8566",i)
-	for i in 4:
-		var q:=rack+v*(.5+i*.38)
-		w.model("8_86",q+Vector3.UP*.36,Vector3(.35,.72,.35),"#a58d69",i)
-		w.model("8_99",q+Vector3.UP*.57,Vector3(.34,.08,.34),"#72776b",i)
-	# An overturned spare dinghy rests clear of the three usable moorings.
+	for i in 3:
+		var q:=rack+v*(.70+i*.67)
+		w.model("OilCask",q,Vector3.ONE*.61,"#d0d8bb",i*.8)
 	var hull:=_at(anchor-side*5.8-dir*3.1)
-	for i in 9:
-		var len:=(i-4)*.43
-		var beam_width:=1.08*(1.0-.79*pow(absf(len)/1.74,1.65))
-		var c:=hull+f*len
-		w.model("box",c+Vector3.UP*.33,Vector3(beam_width*2,.45,.46),"#8f7557" if i%3 else "#ab8e6c",atan2(dir.x,dir.y))
-		w.model("box",c+Vector3.UP*.60,Vector3(beam_width,.13,.46),"#91a39a",atan2(dir.x,dir.y))
-		w.model("box",c+Vector3.UP*.70,Vector3(.13,.14,.46),"#776149",atan2(dir.x,dir.y))
+	var spare:=_place(SKIFF,hull+Vector3.UP*.60,atan2(dir.x,dir.y))
+	spare.rotation.z=PI-.13
 
 func _reed_banks() -> void:
 	var banks: Array[Vector2]=[Vector2(386,27),Vector2(390,-10),Vector2(398,44),Vector2(414,55),Vector2(462,57),Vector2(501,32),Vector2(506,-1)]
@@ -436,7 +439,7 @@ func _woodland_corridor() -> void:
 
 func _fir(p:Vector2,h:float) -> void:
 	var o:=_at(p)
-	w.model("SilverFir",o,Vector3.ONE*h,"#ffffff",p.x*.4)
+	w.model("SilverFir",o,Vector3.ONE*(h / 5.0),"#ffffff",p.x*.4)
 	w.block_disc(o,h*.043,h*.56)
 
 # The paths between the six camps pass mixed stands before either province dominates.

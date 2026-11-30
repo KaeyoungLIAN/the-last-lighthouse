@@ -1,0 +1,8 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "MAT_Metal_Brass"
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.803922, 0.619608, 0.380392, 1)
+roughness = 0.52
+metallic = 0.42

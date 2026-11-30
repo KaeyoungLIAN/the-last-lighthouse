@@ -4,6 +4,10 @@ Run with Blender in background mode. Rows follow the region order, prey at left.
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent / "cast" / "scripts"))
+from roster import ROSTER, category
+
 import bpy
 from mathutils import Vector
 import numpy as np
@@ -22,7 +26,8 @@ with TemporaryDirectory() as folder:
         for col, role in enumerate(("prey", "champion")):
             bpy.ops.wm.read_factory_settings(use_empty=True)
             scene = bpy.context.scene
-            bpy.ops.import_scene.gltf(filepath=str(ROOT / "game/art/cast" / f"{region}_{role}.glb"))
+            asset, _ = ROSTER[f"{region}_{role}"]
+            bpy.ops.import_scene.gltf(filepath=str(ROOT / "game/assets" / category(asset) / f"{asset}.glb"))
             points = [obj.matrix_world @ Vector(corner) for obj in scene.objects if obj.type == "MESH"
                       for corner in obj.bound_box]
             def extent(axis):
@@ -42,7 +47,7 @@ with TemporaryDirectory() as folder:
             scene.render.engine = "BLENDER_WORKBENCH"
             style = scene.display.shading
             style.light = "STUDIO"
-            style.color_type = "TEXTURE"
+            style.color_type = "VERTEX"
             style.show_specular_highlight = False
             style.show_shadows = True
             style.show_cavity = True

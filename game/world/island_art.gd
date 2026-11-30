@@ -10,14 +10,52 @@ var _gold_material := StandardMaterial3D.new()
 var _solid := StaticBody3D.new()
 var _blocked_circles := {}
 var _blocked_boxes: Array[Rect2] = []
+var _rotated_boxes := {}
+
+const LANDSCAPE_PARTS := {
+	"BayPine": preload("res://assets/environment/nature/trees/ENV_Tree_BayPine_01.glb"),
+	"CapePine": preload("res://assets/environment/nature/trees/ENV_Tree_CapePine_01.glb"),
+	"Cedar": preload("res://assets/environment/nature/trees/ENV_Tree_Cedar_01.glb"),
+	"SilverFir": preload("res://assets/environment/nature/trees/ENV_Tree_SilverFir_01.glb"),
+	"SnowFir": preload("res://assets/environment/nature/trees/ENV_Tree_SnowFir_01.glb"),
+	"DunePear": preload("res://assets/environment/nature/coastal_plants/ENV_Plant_DunePear_01.glb"),
+	"ShoreStone": preload("res://assets/environment/nature/rocks/ENV_Rock_ShoreStone_01.glb"),
+	"SnowStone": preload("res://assets/environment/nature/rocks/ENV_Rock_SnowStone_01.glb"),
+	"LavaStone": preload("res://assets/environment/nature/rocks/ENV_Rock_LavaStone_01.glb"),
+	"DuneStone": preload("res://assets/environment/nature/rocks/ENV_Rock_DuneStone_01.glb"),
+	"SeaBent": preload("res://assets/environment/nature/grass/ENV_Grass_SeaBent_01.glb"),
+	"Marram": preload("res://assets/environment/nature/grass/ENV_Grass_Marram_01.glb"),
+	"SeaThrift": preload("res://assets/environment/nature/flowers/ENV_Flower_SeaThrift_01.glb"),
+	"SeaKale": preload("res://assets/environment/nature/coastal_plants/ENV_Plant_SeaKale_01.glb"),
+	"HerringGull": preload("res://assets/environment/nature/wildlife/ENV_Bird_HerringGull_01.glb"),
+	"SnowCamp": preload("res://assets/environment/architecture/small_structures/ENV_Camp_SnowCamp_01.glb"),
+	"TideCamp": preload("res://assets/environment/architecture/small_structures/ENV_Camp_TideCamp_01.glb"),
+	"VolcanoCamp": preload("res://assets/environment/architecture/small_structures/ENV_Camp_VolcanoCamp_01.glb"),
+	"DesertCamp": preload("res://assets/environment/architecture/small_structures/ENV_Camp_DesertCamp_01.glb"),
+	"LakeCamp": preload("res://assets/environment/architecture/small_structures/ENV_Camp_LakeCamp_01.glb"),
+	"ForestCamp": preload("res://assets/environment/architecture/small_structures/ENV_Camp_ForestCamp_01.glb"),
+	"OilCask": preload("res://assets/environment/props/containers/ENV_Barrel_OilCask_01.glb"),
+	"CoastKiln": preload("res://assets/environment/architecture/small_structures/ENV_Kiln_CoastKiln_01.glb"),
+	"PumpWorks": preload("res://assets/environment/props/tools/ENV_Pump_PumpWorks_01.glb"),
+	"Heliostat": preload("res://assets/environment/props/tools/ENV_Mirror_Heliostat_01.glb"),
+	"BeaconBurner": preload("res://assets/environment/props/lighting/ENV_Lamp_BeaconBurner_01.glb"),
+	"LanternWindow": preload("res://assets/environment/architecture/components/ENV_Window_LanternWindow_01.glb"),
+	"CompassInlay": preload("res://assets/environment/architecture/components/ENV_Inlay_CompassInlay_01.glb"),
+	"WreckWinch": preload("res://assets/environment/harbor/harbor_props/ENV_Winch_WreckWinch_01.glb"),
+	"BypassBody": preload("res://assets/environment/props/tools/ENV_Valve_BypassBody_01.glb"),
+	"WinchWheel": preload("res://assets/environment/harbor/harbor_props/ENV_Wheel_WinchWheel_01.glb"),
+	"BypassWheel": preload("res://assets/environment/props/tools/ENV_Wheel_BypassWheel_01.glb"),
+	"CampHearth": preload("res://assets/environment/props/lighting/ENV_Hearth_CampHearth_01.glb"),
+	"HearthFlame": preload("res://assets/environment/props/lighting/ENV_Flame_HearthFlame_01.glb"),
+	"PilotLantern": preload("res://assets/environment/props/lighting/ENV_Lamp_PilotLantern_01.glb"),
+}
 
 func prepare_art() -> void:
-	# Import once and share the mesh resources with the island's spatial batches.
-	var library := preload("res://art/models/landscape.glb").instantiate()
-	for child in library.get_children():
-		if child is MeshInstance3D:
-			_geometry[String(child.name)] = child.mesh
-	library.free()
+	for form: String in LANDSCAPE_PARTS:
+		var scene: Node3D = LANDSCAPE_PARTS[form].instantiate()
+		var part := scene.get_node(form) as MeshInstance3D
+		_geometry[form] = part.mesh
+		scene.free()
 	_art_material.vertex_color_use_as_albedo = true
 	_art_material.roughness = 0.93
 	_gold_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -38,116 +76,44 @@ func _triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vec
 		st.set_normal(normal)
 		st.add_vertex(point)
 
-func _frustum(sides: int, top: float) -> ArrayMesh:
+# A four-sided section gives a squared timber, wider sections dress stone or metal.
+# Narrow bevels catch raking light without changing callers' metre-scale envelopes.
+func _chamfered_section(sides: int, top: float, radius: float = 1.0, phase: float = 0.0) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var profile := [Vector2(-.5,.96), Vector2(-.477,.999),
+			Vector2(.465,lerpf(1.0,top,.965)), Vector2(.5,top*.96)]
 	for i in sides:
-		var t := float(i) * TAU / sides
-		var u := float(i + 1) * TAU / sides
-		var a := Vector3(cos(t), -0.5, sin(t))
-		var b := Vector3(cos(u), -0.5, sin(u))
-		var c := Vector3(b.x * top, 0.5, b.z * top)
-		var e := Vector3(a.x * top, 0.5, a.z * top)
-		var side := Vector3(a.x + b.x, 0, a.z + b.z)
-		_triangle(st, a, b, c, side)
-		if top > 0.001:
-			_triangle(st, a, c, e, side)
-			_triangle(st, Vector3.UP * 0.5, e, c, Vector3.UP)
-		_triangle(st, Vector3.DOWN * 0.5, a, b, Vector3.DOWN)
-	return st.commit()
-
-func _gable() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_color(Color.WHITE)
-	var a := Vector3(-0.5, -0.5, -0.5)
-	var b := Vector3(0.5, -0.5, -0.5)
-	var c := Vector3(0.0, 0.5, -0.5)
-	var dz := Vector3.BACK
-	_triangle(st, a,b,c,Vector3.FORWARD)
-	_triangle(st, a+dz,b+dz,c+dz,Vector3.BACK)
-	for pair: Array in [[a,c],[c,b],[b,a]]:
-		var p: Vector3 = pair[0]
-		var q: Vector3 = pair[1]
-		var face := Vector3(p.x+q.x,(p.y+q.y) + 0.1,0)
-		_triangle(st,p,q,q+dz,face)
-		_triangle(st,p,q+dz,p+dz,face)
-	# Stagger the slates, with a small projecting lip at the downhill edge.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 8137
-	for side: float in [-1.0, 1.0]:
-		for row in 8:
-			var upper := row / 16.0
-			var lower := (row + 1) / 16.0
-			for tile in range(-1, 10):
-				var start := (tile + .5 * (row % 2)) * .10 - .5
-				var z0 := maxf(start, -.5) + .001
-				var z1 := minf(start + .10, .5) - .001
-				if z1 <= z0:
-					continue
-				var lip := rng.randf_range(.014, .023)
-				var edge := lower + rng.randf_range(-.002, .002)
-				var tl := Vector3(side * upper, .503 - 2.0 * upper, z0)
-				var tr := Vector3(tl.x, tl.y, z1)
-				var bl := Vector3(side * edge, .50 - 2.0 * edge + lip, z0)
-				var br := Vector3(bl.x, bl.y, z1)
-				var value := rng.randf_range(.82, 1.10)
-				st.set_color(Color(value * .98, value, value * 1.01))
-				_triangle(st,tl,tr,br,Vector3.UP)
-				_triangle(st,tl,br,bl,Vector3.UP)
-				st.set_color(Color(.69,.72,.71))
-				_triangle(st,bl,br,br - Vector3.UP * lip,Vector3.RIGHT * side)
-				_triangle(st,bl,br - Vector3.UP * lip,bl - Vector3.UP * lip,Vector3.RIGHT * side)
-	return st.commit()
-
-func _foliage(pine: bool) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var last: Array[Vector3] = []
-	var sides := 16 if pine else 10
-	var radii := [.08, 1.0, .67, .05] if pine else [.27, .90, 1.0, .69, .12]
-	var levels := [-.28, -.28, .07, .50] if pine else [-.48, -.30, .06, .37, .50]
-	for band in radii.size():
-		var ring: Array[Vector3] = []
-		for i in sides:
-			var angle := TAU * i / sides + (.09 * band if not pine else 0.0)
-			var radius: float = radii[band] * (1.0 + .115 * sin(i * 2.34 + band * .65))
-			var y: float = levels[band] + .045 * sin(i * 1.85 + band)
-			if pine and band == 1:
-				if i % 2 == 0:
-					y -= .17
-				else:
-					radius *= .68
-					y += .10
-			ring.append(Vector3(radius*cos(angle),y,radius*sin(angle)))
-		if band > 0:
-			for i in sides:
-				var j := (i + 1) % sides
-				var outward := ring[i] + ring[j]
-				outward.y = levels[band] + levels[band-1]
-				var pigment := .73 + .065 * band + .052 * sin(i * 2.27 + band)
-				st.set_color(Color(pigment, pigment, pigment * .98))
-				_triangle(st,last[i],last[j],ring[j],outward)
-				_triangle(st,last[i],ring[j],ring[i],outward)
-		if band == 0 or band == radii.size()-1:
-			var normal := Vector3.DOWN if band == 0 else Vector3.UP
-			st.set_color(Color(.74,.76,.74) if band == 0 else Color.WHITE)
-			for i in sides:
-				_triangle(st,ring[i],ring[(i+1)%sides],Vector3.UP*levels[band],normal)
-		last = ring
+		var a := TAU * i / sides + phase
+		var b := TAU * (i+1) / sides + phase
+		var left := Vector3(cos(a),0,sin(a))*radius
+		var right := Vector3(cos(b),0,sin(b))*radius
+		for band in range(profile.size()-1):
+			var low: Vector2 = profile[band]
+			var high: Vector2 = profile[band+1]
+			var p := left*low.y + Vector3.UP*low.x
+			var q := right*low.y + Vector3.UP*low.x
+			var r := right*high.y + Vector3.UP*high.x
+			var t := left*high.y + Vector3.UP*high.x
+			var dye := .94 + .034*cos(a*3.0+.5) if band==1 else .99
+			st.set_color(Color(dye,dye*.994,dye*.983))
+			_triangle(st,p,q,r,left+right)
+			if high.y > 0:
+				_triangle(st,p,r,t,left+right)
+		st.set_color(Color(.89,.89,.88))
+		_triangle(st,Vector3.DOWN*.5,left*.96+Vector3.DOWN*.5,right*.96+Vector3.DOWN*.5,Vector3.DOWN)
+		if top>0:
+			st.set_color(Color.WHITE)
+			_triangle(st,Vector3.UP*.5,left*top*.96+Vector3.UP*.5,right*top*.96+Vector3.UP*.5,Vector3.UP)
 	return st.commit()
 
 func model(form: String, pos: Vector3, dims: Vector3, html: String, yaw: float = 0.0, glow: bool = false, tilt: float = 0.0) -> void:
 	if not _geometry.has(form):
 		if form == "box":
-			_geometry[form] = BoxMesh.new()
-		elif form == "roof":
-			_geometry[form] = _gable()
-		elif form == "crown" or form == "pine":
-			_geometry[form] = _foliage(form == "pine")
+			_geometry[form] = _chamfered_section(4,1.0,sqrt(.5),PI/4)
 		else:
 			var parts := form.split("_")
-			_geometry[form] = _frustum(int(parts[0]),float(parts[1])/100.0)
+			_geometry[form] = _chamfered_section(int(parts[0]),float(parts[1])/100.0)
 	var key := "%s%s|%d,%d" % [form,("*" if glow else ""),floori(pos.x/64.0),floori(pos.z/64.0)]
 	if _building_room:
 		key += "|room"
@@ -174,7 +140,16 @@ func finish_art() -> void:
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = multimesh
 		node.name = "IslandDressing" 
-		node.material_override = _gold_material if form.ends_with("*") else _art_material
+		if form.ends_with("*"):
+			node.material_override = _gold_material
+		elif LANDSCAPE_PARTS.has(form):
+			var asset: PackedScene = LANDSCAPE_PARTS[form]
+			if asset.resource_path.contains("/nature/"):
+				node.material_override = preload("groundcover_pigment.tres")
+			else:
+				node.material_override = preload("res://assets/environment/materials/MAT_Pigment_Vertex.tres")
+		else:
+			node.material_override = _art_material
 		add_child(node)
 		if key.ends_with("|room"):
 			node.hide()
@@ -206,7 +181,30 @@ func block_box(loc: Vector3, width: float, depth: float, height: float) -> void:
 	_solid.add_child(col)
 	_blocked_boxes.append(Rect2(Vector2(loc.x - width * 0.5, loc.z - depth * 0.5),Vector2(width,depth)))
 
+func block_rotated_box(loc: Vector3, size: Vector3, yaw: float) -> void:
+	var shape := BoxShape3D.new()
+	shape.size=size
+	var col := CollisionShape3D.new()
+	col.shape=shape
+	col.rotation.y=yaw
+	col.position=loc+Vector3.UP*size.y*.5
+	_solid.add_child(col)
+	var center:=Vector2(loc.x,loc.z)
+	var half:=Vector2(size.x,size.z)*.5
+	var extent:=Vector2.ONE*half.length()
+	var low:=Vector2i(((center-extent)/16.0).floor())
+	var high:=Vector2i(((center+extent)/16.0).floor())
+	var footprint:=[center,half,yaw]
+	for z in range(low.y,high.y+1):
+		for x in range(low.x,high.x+1):
+			var key:=Vector2i(x,z)
+			if not _rotated_boxes.has(key): _rotated_boxes[key]=[]
+			_rotated_boxes[key].append(footprint)
+
 func blocked(p: Vector2) -> bool:
+	for plot: Array in _rotated_boxes.get(Vector2i((p/16.0).floor()),[]):
+		var q: Vector2=(p-plot[0]).rotated(plot[2]).abs()
+		if q.x<plot[1].x and q.y<plot[1].y: return true
 	for box in _blocked_boxes:
 		if box.has_point(p):
 			return true

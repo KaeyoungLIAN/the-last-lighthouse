@@ -1,13 +1,14 @@
 extends Node3D
 
 const Art = preload("actor_art.gd")
+const Signs = preload("field_sign_art.gd")
 const MODELS := {
-	"snow": [preload("res://art/cast/snow_prey.glb"), preload("res://art/cast/snow_champion.glb")],
-	"tide": [preload("res://art/cast/tide_prey.glb"), preload("res://art/cast/tide_champion.glb")],
-	"volcano": [preload("res://art/cast/volcano_prey.glb"), preload("res://art/cast/volcano_champion.glb")],
-	"desert": [preload("res://art/cast/desert_prey.glb"), preload("res://art/cast/desert_champion.glb")],
-	"lake": [preload("res://art/cast/lake_prey.glb"), preload("res://art/cast/lake_champion.glb")],
-	"forest": [preload("res://art/cast/forest_prey.glb"), preload("res://art/cast/forest_champion.glb")],
+	"snow": [preload("res://assets/cast/wildlife/FAU_FrostPtarmigan_01.glb"), preload("res://assets/cast/wildlife/FAU_RimeRam_01.glb")],
+	"tide": [preload("res://assets/cast/wildlife/FAU_TidalCrab_01.glb"), preload("res://assets/cast/wildlife/FAU_AnchorHermit_01.glb")],
+	"volcano": [preload("res://assets/cast/wildlife/FAU_AshLizard_01.glb"), preload("res://assets/cast/wildlife/FAU_Stormhorn_01.glb")],
+	"desert": [preload("res://assets/cast/wildlife/FAU_DuneHare_01.glb"), preload("res://assets/cast/wildlife/FAU_SandScorpion_01.glb")],
+	"lake": [preload("res://assets/cast/wildlife/FAU_LampTrout_01.glb"), preload("res://assets/cast/wildlife/FAU_EchoRay_01.glb")],
+	"forest": [preload("res://assets/cast/wildlife/FAU_SilverSable_01.glb"), preload("res://assets/cast/wildlife/FAU_CrownStag_01.glb")],
 }
 var legs: Array[Node3D] = []
 var region := ""
@@ -25,7 +26,9 @@ func build(zone: String, big: bool) -> void:
 		if joint.name.begins_with("Walk"):
 			legs.append(joint)
 	if big:
-		weak = Art.oval(spine,Vector3(0,1.04,-.46),Vector3(.33,.21,.34),"f8cc7c",true)
+		weak = Signs.attach(spine,"BrightFacet",Vector3(0,1.04,-.46))
+		weak.scale = Vector3(.76,.64,.83)
+		weak.material_override = Art.surface("f8cc7c",true)
 		weak.hide()
 	scale = Vector3.ONE * (1.35 if big else .77)
 

@@ -1,141 +1,152 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
-// A continuous survey writes four province weights to CUSTOM0 and the last two to UV2.
+#include "res://world/settled_coast_ground.gdshaderinc"
+
 uniform int province = -1;
-// R = short grasses, G = rolled gravel and mud, B = fractured stone.
 uniform sampler2D ground_pigments : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D ground_impressions : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D harbor_flagstones : repeat_enable, filter_linear_mipmap_anisotropic;
-varying vec2 ground;
-varying float upward;
-varying vec2 slope_direction;
+uniform sampler2D road_survey : repeat_disable, filter_linear_mipmap;
+varying vec3 position_ws;
+varying vec3 normal_ws;
 varying vec4 western;
 varying vec2 eastern;
+
 float hash21(vec2 q) {
-	vec3 h = fract(vec3(q.xyx) * vec3(.1031,.1030,.0973));
+	vec3 h = fract(vec3(q.xyx)*vec3(.1031,.1030,.0973));
 	h += dot(h,h.yzx+33.33);
 	return fract((h.x+h.y)*h.z);
 }
 float wash(vec2 q) {
-	vec2 cell=floor(q), d=fract(q);
+	vec2 c=floor(q), d=fract(q);
 	d=d*d*(3.-2.*d);
-	return mix(mix(hash21(cell),hash21(cell+vec2(1.,0.)),d.x),
-		mix(hash21(cell+vec2(0.,1.)),hash21(cell+1.),d.x),d.y);
-}
-float path_span(vec2 p, vec2 start, vec2 end) {
-	vec2 span = end - start;
-	return length(p-start-span*clamp(dot(p-start,span)/dot(span,span),0.0,1.0));
+	return mix(mix(hash21(c),hash21(c+vec2(1.,0.)),d.x),mix(hash21(c+vec2(0.,1.)),hash21(c+1.),d.x),d.y);
 }
 
-// Old flagstones survive on the quay street, the library forecourt and the cape landing.
-float paved_distance(vec2 p) {
-	float d = path_span(p, vec2(-38.,36.4),vec2(-40.,31.));
-	d = min(d,path_span(p,vec2(-40.,31.),vec2(-36.,22.))+.13);
-	d = min(d,path_span(p,vec2(-40.,31.),vec2(-29.,29.))+.08);
-	d = min(d,path_span(p,vec2(-29.,29.),vec2(-29.6,23.15))-.26);
-	d = min(d,path_span(p,vec2(35.1,28.8),vec2(40.9,32.))+.24);
-	return min(d,path_span(p,vec2(40.9,32.),vec2(41.,30.45))-.18);
-}
 void vertex() {
-	ground=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;
-	upward = NORMAL.y;
-	slope_direction = NORMAL.xz;
+	position_ws=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	normal_ws=MODEL_NORMAL_MATRIX*NORMAL;
 	western=CUSTOM0;
 	eastern=UV2;
-	// Single-province terrain meshes also work during standalone survey previews.
 	if (province >= 0) {
 		western=vec4(float(province==0),float(province==1),float(province==2),float(province==3));
 		eastern=vec2(float(province==4),float(province==5));
 	}
 }
+
 void fragment() {
-	vec2 p=ground;
-	float local=wash(p*.36), area=wash(p*.072), grit=wash(p*2.05);
-	float near_detail=1.-smoothstep(.04,.48,max(fwidth(p).x,fwidth(p).y));
+	vec2 p=position_ws.xz;
+	float h=position_ws.y;
+	vec3 n=normalize(normal_ws);
 	float home=clamp(1.-dot(western,vec4(1.))-dot(eastern,vec2(1.)),0.,1.);
-	float edge=UV.x+.77*(local-.5)+.30*(grit-.5);
-	float trail=(1.-smoothstep(.82,2.55,edge))*smoothstep(.32,1.,UV.y);
-	vec3 soil=COLOR.rgb*(.88+.14*local+.10*area);
-	vec3 ink=western.r*vec3(.47,.54,.53)+western.g*vec3(.39,.38,.29)+western.b*vec3(.24,.21,.21)
-		+western.a*vec3(.58,.43,.31)+eastern.x*vec3(.40,.41,.30)+eastern.y*vec3(.32,.30,.20)+home*vec3(.57,.48,.32);
-	if (western.r>.001) {
-		// Short wind-carved ledges over blue, occasionally exposed bedding.
-		float run=p.y*2.4+p.x*.82+2.5*wash(p*.42)+.9*area;
-		float lip=smoothstep(.68,.98,sin(run))*smoothstep(.36,.78,local);
-		float schist=smoothstep(.68,.84,wash(p*vec2(.28,.82)))*smoothstep(.45,.74,area);
-		soil=mix(soil,soil*(1.+.09*lip)-vec3(.055,.036,.012)*schist,western.r);
+	float snow=western.r, salt=western.g, lava=western.b, sand=western.a;
+	float lake=eastern.x, forest=eastern.y;
+	float area=wash(p*.058);
+	float local=wash(p*.34);
+	float grit=wash(p*1.58);
+	float detail=1.-smoothstep(.06,.65,max(fwidth(p.x),fwidth(p.y)));
+	mat2 turn=mat2(vec2(.8,.6),vec2(-.6,.8));
+	vec2 curl=vec2(area-.5,local-.5)*.095;
+	vec3 brush=texture(ground_pigments,turn*p*.147+curl).rgb-.5;
+	vec3 stamps=texture(ground_impressions,p*.163+curl).rgb;
+	float earth=(stamps.g-.445)*detail;
+	float leaves=(stamps.b-.467)*detail;
+	float sweep=smoothstep(.23,.80,area+.19*(local-.5));
+	float bank=smoothstep(.56,.85,n.y);
+	float meadow=clamp(home+lake+.65*forest+.45*salt,0.,1.)*smoothstep(.72,2.7,h);
+
+	// Large patches follow the same bank from the skyline down to the verge.
+	vec3 soil=COLOR.rgb*mix(vec3(.74,.83,.85),vec3(1.11,1.06,.87),sweep)*(.95+.08*local);
+	vec3 turf=mix(vec3(.72,.87,.84),vec3(1.12,1.02,.75),sweep);
+	soil*=mix(vec3(1.),turf,meadow*.64);
+	soil*=1.+meadow*bank*(leaves*.75+brush.r*.34);
+	if (snow>.001) {
+		float comb=.5+.5*sin(p.y*1.64+p.x*.62+3.6*local+.44*grit);
+		float powder=smoothstep(.19,.75,area+.15*n.z+.16*local)*smoothstep(.52,.98,n.y);
+		vec3 snowfield=mix(soil*vec3(.70,.81,.91),vec3(.49,.63,.68),powder*.88);
+		soil=mix(soil,snowfield*(.96+.065*comb*detail),snow);
 	}
-	if (western.g>.001) {
-		float channel=abs(wash(vec2(p.x*.11+p.y*.08,p.y*.30))-.48);
-		float wet=(1.-smoothstep(.016,.095,channel))*smoothstep(.32,.70,area);
-		float ripple=sin(p.y*6.0+p.x*1.4+2.8*local+.42*sin(p.x*.9));
-		soil=mix(soil,soil*(.95+.065*smoothstep(-.36,.85,ripple)*near_detail)
-			*mix(vec3(1.),vec3(.72,.81,.78),wet),western.g);
+	if (salt>.001) {
+		float gully=abs(wash(vec2(.12*p.x+.06*p.y,.27*p.y))-.47);
+		float wet=(1.-smoothstep(.012,.104,gully))*(1.-smoothstep(2.4,6.8,h));
+		float ribs=sin(p.y*5.5+p.x*1.48+2.5*local);
+		float dry=smoothstep(1.6,5.8,h+.85*area);
+		vec3 tidal=mix(vec3(.217,.258,.207),vec3(.412,.381,.288),dry*.67+.26*sweep);
+		tidal=mix(tidal,soil,.24);
+		tidal=mix(tidal,vec3(.125,.193,.19),wet*.66);
+		tidal*=.93+.075*smoothstep(-.72,.67,ribs)*detail+.17*earth;
+		soil=mix(soil,tidal,salt);
 	}
-	if (western.b>.001) {
-		vec2 warp=p+vec2(local,grit*.16)*1.5;
-		float scar=min(abs(wash(warp*.48)-.52),abs(wash(warp*vec2(.20,.73))-.44));
-		float seam=(1.-smoothstep(.008,.045,scar))*near_detail;
-		float cinder=smoothstep(.57,.80,area)*smoothstep(.46,.77,grit);
-		soil=mix(soil,soil*(1.-.16*seam)+vec3(.048,.016,.003)*cinder,western.b);
+	if (lava>.001) {
+		float clinker=smoothstep(.46,.78,area+.22*(grit-.5));
+		vec3 ash=mix(vec3(.165,.153,.175),soil*vec3(1.13,1.00,.94),.38+.58*clinker);
+		soil=mix(soil,ash*(.93+.17*local+.46*earth),lava);
 	}
-	if (western.a>.001) {
-		// Parallel slipface ripples break up in dry gravel fans in the hollows.
-		float wind=dot(p,vec2(1.42,4.31))+1.9*sin(.24*p.x)+2.1*local;
-		float lip=pow(.5+.5*sin(wind),3.);
-		float reg=smoothstep(.55,.80,area)*smoothstep(.47,.76,grit);
-		soil=mix(soil,soil*(.96+.068*lip*near_detail-.115*reg),western.a);
+	if (sand>.001) {
+		float line=dot(p,vec2(1.28,4.7))+1.72*sin(.21*p.x)+2.6*local;
+		float ripples=pow(.5+.5*sin(line),3.2);
+		float slip=smoothstep(.18,.78,.51+n.x*.52+n.z*.74+(area-.5)*.72);
+		soil=mix(soil,soil*mix(vec3(.87,.72,.68),vec3(1.10,1.04,.91),slip)*(.91+.14*ripples*detail),sand);
 	}
-	if (eastern.x>.001) {
-		float bank=(1.-smoothstep(.7,3.4,UV.y))*smoothstep(.31,.76,grit);
-		soil=mix(soil,soil*mix(vec3(1.),vec3(.73,.86,.79),bank),eastern.x);
+	if (lake>.001) {
+		float strand=(1.-smoothstep(1.8,4.7,h))*smoothstep(.28,.72,local+.2*grit);
+		soil=mix(soil,mix(soil,vec3(.31,.33,.215),.65*strand)*(1.+earth*.24),lake);
 	}
-	if (eastern.y>.001) {
-		float moss=smoothstep(.49,.77,area+.20*(local-.5));
-		float needles=smoothstep(.55,.76,wash(p*vec2(1.2,4.1)))*near_detail;
-		soil=mix(soil,soil*mix(vec3(.83,.85,.77),vec3(1.,1.06,.92),moss)+vec3(.030,.014,.004)*needles,eastern.y);
+	if (forest>.001) {
+		float litter=smoothstep(.24,.72,area+.30*(local-.5));
+		vec3 mulch=mix(vec3(.105,.14,.079),vec3(.25,.194,.097),litter);
+		soil=mix(soil,mix(soil,mulch,.61*litter+.10)*(1.+.94*leaves+.33*brush.r),forest);
 	}
-	ink *= .82+.18*local+.14*grit;
-	vec3 country_tread=mix(soil*vec3(.83,.82,.78),ink,.24-.12*western.r+.36*(eastern.x+eastern.y));
-	vec3 base = mix(soil,mix(country_tread,ink,home),trail*(.83-.24*western.a));
-	// Two brush scales keep marks legible beside the character without a grid at distance.
-	vec2 curl = vec2(area, local)*.075;
-	vec3 marks = texture(ground_pigments, p*.167+curl).rgb - vec3(.5);
-	mat2 rotation = mat2(vec2(.8,.6),vec2(-.6,.8));
-	marks = .75*marks + .25*(texture(ground_pigments, rotation*p*.095-curl).rgb-.5);
-	float grassy_home = home*smoothstep(-.01,.025,COLOR.g-COLOR.r);
-	float meadow = clamp(grassy_home+eastern.x+eastern.y+.34*western.g,0.,1.);
-	float turf = meadow * smoothstep(.58,.89,upward) * smoothstep(.76,2.2,UV.y);
-	float rock = max(max(western.b,western.r),1.-smoothstep(.57,.87,upward));
-	// On steep cuts the chips follow the cliff face and keep their painted proportions.
-	if (upward < .87) {
-		vec2 face_weight = abs(slope_direction);
-		float yz = texture(ground_pigments, vec2(p.y, UV.y)*.167+curl).b;
-		float xy = texture(ground_pigments, vec2(p.x, UV.y)*.167+curl).b;
-		float cliff = mix(xy,yz,face_weight.x / max(.001,face_weight.x+face_weight.y));
-		float exposure = 1.-smoothstep(.46,.87,upward);
-		marks.b = mix(marks.b,cliff-.5,exposure);
-		vec3 bedrock = mix(vec3(.26,.266,.237),vec3(.42,.40,.32),local);
-		base = mix(base,bedrock, .70*exposure*(home+eastern.x+eastern.y)*(1.-trail));
+	// Weathered bedding continues around a cut face. Oblique projections preserve
+	// the width of cracks even where the shoulder rises steeply.
+	vec3 face_weights=abs(n);
+	vec2 rock_uv=p*.145;
+	rock_uv += vec2(n.x,n.z)*h*.080;
+	float plates=texture(ground_impressions,rock_uv+curl*.6).r;
+	if (n.y<.83) {
+		float side_x=texture(ground_impressions,vec2(p.y,h)*vec2(.14,.18)+curl).r;
+		float side_z=texture(ground_impressions,vec2(p.x,h)*vec2(.14,.18)+curl).r;
+		float face=mix(side_z,side_x,face_weights.x/max(.001,face_weights.x+face_weights.z));
+		plates=mix(plates,face,1.-smoothstep(.37,.83,n.y));
 	}
-	float grass_pigment = marks.r*turf*(1.-trail);
-	float dirt_pigment = marks.g*(1.-rock)*(1.-turf*(1.-trail));
-	float stone_pigment = marks.b*rock*(1.-.65*trail);
-	base *= 1. + grass_pigment*.86 + dirt_pigment*.92 + stone_pigment*.72;
-	base += vec3(.075,.063,.003)*max(grass_pigment,0.) + vec3(.08,.07,.046)*max(dirt_pigment,0.);
-	if (p.x > -44. && p.x < 45. && p.y > 18. && p.y < 40.) {
-		float distance_to_paving = paved_distance(p);
-		float margin = distance_to_paving+(local-.5)*.57+(grit-.5)*.29;
-		float shoulder = (1.-smoothstep(1.48,2.05,margin))*smoothstep(.15,.82,upward);
-		if (shoulder>.001) {
-			vec2 uv = mat2(vec2(.94,.34),vec2(-.34,.94))*p/vec2(4.9,3.65);
-			vec3 stone = texture(harbor_flagstones,uv+.009*vec2(local,grit)).rgb;
-			float paving = 1.-smoothstep(.86,1.49,margin+(stone.g-.5)*.46);
-			vec3 gravel = mix(base,vec3(.325,.308,.240),.48)*(1.+.98*marks.g);
-			vec3 slab = mix(vec3(.355,.371,.345),vec3(.515,.490,.410),stone.g);
-			slab *= .87+.22*stone.b+.075*area;
-			base = mix(base,mix(gravel,slab,stone.r*paving),shoulder);
-		}
+	float stonework=COLOR.a;
+	float bare=max(stonework*.79,1.-smoothstep(.57,.89,n.y));
+	bare=max(bare,smoothstep(.55,.77,.56*area+.29*local+.15*grit)*(.23+.42*lava+.33*snow));
+	float weather=smoothstep(.20,.80,local*.53+area*.47);
+	vec3 rock=home*mix(vec3(.160,.196,.185),vec3(.34,.34,.255),weather)
+		+snow*mix(vec3(.178,.239,.29),vec3(.42,.50,.54),weather)
+		+salt*mix(vec3(.202,.239,.203),vec3(.41,.387,.273),weather)
+		+lava*mix(vec3(.143,.135,.161),vec3(.31,.226,.192),weather)
+		+sand*mix(vec3(.37,.198,.132),vec3(.57,.365,.193),weather)
+		+lake*mix(vec3(.17,.214,.20),vec3(.37,.39,.291),weather)
+		+forest*mix(vec3(.12,.159,.133),vec3(.255,.28,.185),weather);
+	float strata=.5+.5*sin(h*3.24+p.x*.17+p.y*.28+1.5*area);
+	rock*=.74+.52*plates+(.07+.09*sand+.11*lava)*strata+brush.b*.35;
+	soil=mix(soil,rock,bare*(.78+.18*smoothstep(.24,.66,plates)));
+	if (home>.001) soil=mix(soil,settled_coast_soil(p,soil,local,area,grit),home);
+
+	// Ruts and trail edges use the measured line, including over coarse terrain.
+	float road_distance=texture(road_survey,(p-vec2(-500.,-526.))/vec2(1152.,1056.)).r*6.;
+	float edge=road_distance+(local-.5)*.45+(grit-.5)*.23;
+	float road_width=1.28+.51*home+.17*salt+.19*sand;
+	float trail=(1.-smoothstep(road_width-.38,road_width+.48,edge))*smoothstep(-.48,.85,h);
+	float verge=(1.-smoothstep(road_width+.10,road_width+1.1,edge))*(1.-trail)*smoothstep(.0,1.35,h);
+	float rut=(1.-smoothstep(.075,.295,abs(edge-(.68+.12*home))))*(.16+.72*home+.26*sand);
+	float walked=(1.-smoothstep(.14,1.02,edge));
+	vec3 dirt=home*vec3(.348,.263,.163)+snow*vec3(.303,.359,.374)+salt*vec3(.392,.334,.216)
+		+lava*vec3(.245,.169,.134)+sand*vec3(.454,.295,.158)+lake*vec3(.332,.296,.188)+forest*vec3(.244,.182,.105);
+	dirt*=.91+.16*area+.07*grit+.52*earth+.52*brush.g;
+	dirt*=1.-rut*.18+walked*.045;
+	vec3 base=mix(soil,soil*(.92+.60*earth)+vec3(.025,.022,.010),verge*.72);
+	base=mix(base,dirt,trail*(.86-.12*sand-.08*snow));
+
+	// Individual laid streets have their own coping and joints. This compacted
+	// gravel underbed also carries their colour to the grass at the quay edge.
+	if (p.x> -45. && p.x< -24. && p.y>18. && p.y<42.) {
+		vec3 cobble=texture(harbor_flagstones,turn*p*.232+.006*curl).rgb;
+		float worn=trail*.56*cobble.r;
+		base=mix(base,vec3(.263,.274,.249)*(.83+.32*cobble.g),worn);
 	}
 	ALBEDO=base;
-	ROUGHNESS=mix(.87,.96,turf);
+	ROUGHNESS=mix(.96,.79,bare*.65);
 }

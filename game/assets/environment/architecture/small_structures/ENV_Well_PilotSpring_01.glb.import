@@ -1,0 +1,100 @@
+[remap]
+
+importer="scene"
+importer_version=1
+type="PackedScene"
+uid="uid://b3uy8ag8nocu6"
+path="res://.godot/imported/ENV_Well_PilotSpring_01.glb-10b49acab1331f10fce69f4882ebc970.scn"
+
+[deps]
+
+source_file="res://assets/environment/architecture/small_structures/ENV_Well_PilotSpring_01.glb"
+dest_files=["res://.godot/imported/ENV_Well_PilotSpring_01.glb-10b49acab1331f10fce69f4882ebc970.scn"]
+
+[params]
+
+nodes/root_type=""
+nodes/root_name=""
+nodes/root_script=null
+nodes/apply_root_scale=true
+nodes/root_scale=1.0
+nodes/import_as_skeleton_bones=false
+nodes/use_name_suffixes=true
+nodes/use_node_type_suffixes=true
+meshes/ensure_tangents=true
+meshes/generate_lods=true
+meshes/create_shadow_meshes=true
+meshes/light_baking=1
+meshes/lightmap_texel_size=0.2
+meshes/force_disable_compression=false
+skins/use_named_skins=true
+animation/import=true
+animation/fps=30
+animation/trimming=false
+animation/remove_immutable_tracks=true
+animation/import_rest_as_RESET=false
+import_script/path=""
+materials/extract=0
+materials/extract_format=0
+materials/extract_path=""
+_subresources={
+"materials": {
+"MAT_Metal_Brass": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/environment/materials/MAT_Metal_Brass.tres",
+"use_external/path": "res://assets/environment/materials/MAT_Metal_Brass.tres"
+},
+"MAT_Metal_Iron": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/environment/materials/MAT_Metal_Iron.tres",
+"use_external/path": "res://assets/environment/materials/MAT_Metal_Iron.tres"
+},
+"MAT_Plaster_Ivory": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/environment/materials/MAT_Plaster_Ivory.tres",
+"use_external/path": "res://assets/environment/materials/MAT_Plaster_Ivory.tres"
+},
+"MAT_Roof_Slate": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/environment/materials/MAT_Roof_Slate.tres",
+"use_external/path": "res://assets/environment/materials/MAT_Roof_Slate.tres"
+},
+"MAT_Roof_Terracotta": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/environment/materials/MAT_Roof_Terracotta.tres",
+"use_external/path": "res://assets/environment/materials/MAT_Roof_Terracotta.tres"
+},
+"MAT_Stone_Coastal": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/environment/materials/MAT_Stone_Coastal.tres",
+"use_external/path": "res://assets/environment/materials/MAT_Stone_Coastal.tres"
+},
+"MAT_Stone_Sandstone": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/environment/materials/MAT_Stone_Sandstone.tres",
+"use_external/path": "res://assets/environment/materials/MAT_Stone_Sandstone.tres"
+},
+"MAT_Water_Lagoon": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/environment/materials/MAT_Water_Lagoon.tres",
+"use_external/path": "res://assets/environment/materials/MAT_Water_Lagoon.tres"
+},
+"MAT_Wood_Oak": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/environment/materials/MAT_Wood_Oak.tres",
+"use_external/path": "res://assets/environment/materials/MAT_Wood_Oak.tres"
+},
+"MAT_Wood_Shadow": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/environment/materials/MAT_Wood_Shadow.tres",
+"use_external/path": "res://assets/environment/materials/MAT_Wood_Shadow.tres"
+},
+"MAT_Wood_Teal": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/environment/materials/MAT_Wood_Teal.tres",
+"use_external/path": "res://assets/environment/materials/MAT_Wood_Teal.tres"
+}
+}
+}
+gltf/naming_version=2
+gltf/embedded_image_handling=3

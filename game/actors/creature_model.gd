@@ -1,13 +1,14 @@
 extends Node3D
 
 const Art = preload("actor_art.gd")
+const Fittings = preload("equipment_art.gd")
 const MODELS := {
-	"hound": preload("res://art/cast/hound.glb"),
-	"crab": preload("res://art/cast/crab.glb"),
-	"fin": preload("res://art/cast/fin.glb"),
-	"lizard": preload("res://art/cast/lizard.glb"),
-	"elite": preload("res://art/cast/elite.glb"),
-	"boss": preload("res://art/cast/boss.glb"),
+	"hound": preload("res://assets/cast/wildlife/FAU_DuskHound_01.glb"),
+	"crab": preload("res://assets/cast/wildlife/FAU_BasaltCrab_01.glb"),
+	"fin": preload("res://assets/cast/wildlife/FAU_ReefShark_01.glb"),
+	"lizard": preload("res://assets/cast/wildlife/FAU_EmberDrake_01.glb"),
+	"elite": preload("res://assets/cast/wildlife/FAU_SaltGuardian_01.glb"),
+	"boss": preload("res://assets/cast/wildlife/FAU_BeaconArchon_01.glb"),
 }
 
 
@@ -26,11 +27,10 @@ func build(kind: String) -> void:
 		if joint.name.begins_with("Walk"):
 			limbs.append(joint)
 	if kind == "lizard":
-		breath = Art.taper(body,Vector3(0,0.45,-2.65),0.065,0.40,3.5,"f7b05d",6,true)
-		breath.rotation.x = -PI/2
+		breath = Fittings.attach(body,"EmberWake",Vector3(0,.45,-.9))
 		breath.hide()
 	if kind in ["boss","elite"]:
-		core = Art.block(body,Vector3(0,2.34,-0.264),Vector3(.42,.079,.055),"b6d7d0",true)
+		core = Fittings.attach(body,"BeaconSigil",Vector3(0,2.34,-.264))
 		body.scale = Vector3.ONE*(1.12 if kind == "boss" else .85)
 
 func pose(delta: float, speed: float, windup: float, strike: float, recoil: float, broken: bool) -> void:

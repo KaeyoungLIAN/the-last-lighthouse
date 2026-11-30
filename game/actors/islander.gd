@@ -1,9 +1,9 @@
 extends Node3D
 const CAST := {
-	"cartographer": preload("res://art/cast/cartographer.glb"),
-	"postwoman": preload("res://art/cast/postwoman.glb"),
-	"herbalist": preload("res://art/cast/herbalist.glb"),
-	"ranger": preload("res://art/cast/ranger.glb"),
+	"cartographer": preload("res://assets/cast/islanders/CHR_Chartmaker_01.glb"),
+	"postwoman": preload("res://assets/cast/islanders/CHR_PostRider_01.glb"),
+	"herbalist": preload("res://assets/cast/islanders/CHR_HerbGatherer_01.glb"),
+	"ranger": preload("res://assets/cast/islanders/CHR_ShoreWarden_01.glb"),
 }
 var role: String
 var arm: Node3D

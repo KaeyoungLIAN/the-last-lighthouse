@@ -207,6 +207,7 @@ var species:Dictionary={}
 func build(world) -> void:
 	name="ExpeditionWaysides"
 	rng.seed=603127
+	plants.pigment_response=.39
 	for id:String in Geo.ZONES:
 		species[id]=[plants.make_species(id,false),plants.make_species(id,true)]
 	for id:String in Geo.ZONES:
@@ -215,7 +216,9 @@ func build(world) -> void:
 	for route:Array in Geo.OUTER_ROUTES.values():_plant_route(world,route,true)
 	_plant_route(world,Geo.LAKE_SHORE_ROAD,true)
 	_plant_route(world,Geo.TIDAL_SPIT,false)
+	preload("regional_ground.gd").new().build(world,plants,species)
 	plants.finish(self)
+	preload("trail_ecologies.gd").new().build(world,self)
 	plants=null
 
 func _pick(mix:Dictionary) -> String:

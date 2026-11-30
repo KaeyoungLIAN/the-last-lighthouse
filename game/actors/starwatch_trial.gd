@@ -1,6 +1,7 @@
 extends Node3D
 ## The keeper feeds light back into an astronomical lens by landing a finisher or riposte.
 const Art = preload("actor_art.gd")
+const Signs = preload("field_sign_art.gd")
 const Foe = preload("enemy.gd")
 const SITE := "starwatch_trial"
 const RADIUS := 15.0
@@ -25,23 +26,13 @@ func install(keeper, island, dry_land: Callable, where: Vector3) -> void:
 	nearest_dry = dry_land
 	position = where
 	hero.technique_landed.connect(_on_technique)
-	Art.taper(self,Vector3.UP*.17,.66,.58,.38,"767b72",10)
-	Art.taper(self,Vector3.UP*.64,.25,.19,.65,"475e5b",8)
-	Art.taper(self,Vector3.UP*.97,.36,.39,.12,"b49763",10)
+	Signs.attach(self,"DialFoot")
 	hoops = Node3D.new()
 	add_child(hoops)
 	hoops.position.y = 1.49
-	for tilt in [-.54,.54]:
-		var hoop := TorusMesh.new()
-		hoop.inner_radius = .52
-		hoop.outer_radius = .55
-		hoop.rings = 30
-		hoop.ring_segments = 5
-		var rim := Art.part(hoops,hoop,Vector3.ZERO,"b79a61")
-		rim.rotation = Vector3(PI*.5,tilt,0)
-	lens = Art.oval(hoops,Vector3.ZERO,Vector3(.61,.61,.61),"527979")
-	for side: float in [-1.0,1.0]:
-		Art.rod(self,Vector3(side*.24,.98,0),Vector3(side*.52,1.52,0),.054,.041,"607970")
+	Signs.attach(hoops,"Quadrant")
+	lens = Signs.attach(hoops,"TrialLens")
+
 
 func reset(cleared: bool) -> void:
 	active = false

@@ -1,6 +1,7 @@
 extends "island_art.gd"
 const Geo = preload("expedition_geography.gd")
 const Survey = preload("island_survey.gd")
+const Village = preload("graybay_plan.gd")
 const CoastalPlants = preload("coastal_plants.gd")
 const CREST_ORDER = preload("res://expedition_voyage.gd").ORDER
 ## Coordinates are metres. Positive x is east and positive z is south.
@@ -39,9 +40,14 @@ var _register_lit := false
 var _tide_gate := StaticBody3D.new()
 var _rng := RandomNumberGenerator.new()
 var _last_daylight := -1.0
+var _last_solar_clock := -2.0
+const WINDOW_PANE = preload("res://assets/environment/materials/MAT_Glass_Honey.tres")
+var _window_light := WINDOW_PANE.duplicate() as StandardMaterial3D
+var _quarter_glass := ShaderMaterial.new()
 var _lantern_glass := ShaderMaterial.new()
 var _lantern_halo := StandardMaterial3D.new()
 var _lantern_poses: Array[Transform3D] = []
+var _streetlight_frames: Array[Transform3D] = []
 var _road_lights: Array[OmniLight3D] = []
 var _inside_room := false
 var _last_lamp_view := Vector3.INF
@@ -49,12 +55,18 @@ var _lamp_strength := 0.0
 
 func _ready() -> void:
 	_rng.seed = 29197
+	_quarter_glass.shader=preload("greybay_window.gdshader")
+	_window_light.emission_enabled = true
+	_window_light.emission = Color("#f8bd79")
+	_window_light.emission_energy_multiplier = 0.0
 	prepare_art()
 	_index_trails()
 	_make_environment()
 	_expedition.build(self)
 	_make_landmarks()
 	preload("outer_coast.gd").new().build(self)
+	preload("graybay_streets.gd").new().build(self)
+	preload("graybay_quarters.gd").new().build(self)
 	for id: String in Geo.ZONES:
 		var camp: Vector2=Geo.CAMPS[id]
 		var road: Array=Geo.ROUTES[id]
@@ -85,7 +97,7 @@ func _path_distance(p: Vector2, path: Array) -> float:
 	return sqrt(best)
 
 func _index_trails() -> void:
-	var trails := ROADS + Geo.ROUTES.values() + Geo.OUTER_ROUTES.values() + [Geo.LAKE_SHORE_ROAD,Geo.TIDAL_SPIT,Geo.FOREST_BRANCH,Geo.MOSS_PATH]
+	var trails := ROADS + Village.LANES + Geo.ROUTES.values() + Geo.OUTER_ROUTES.values() + [Geo.LAKE_SHORE_ROAD,Geo.TIDAL_SPIT,Geo.FOREST_BRANCH,Geo.MOSS_PATH]
 	for route: Array in trails:
 		for i in range(1,route.size()):
 			var a: Vector2 = route[i-1]
@@ -178,6 +190,7 @@ func is_walkable(x: float,z: float) -> bool:
 	if Survey.in_mirror_room(p):
 		return p.distance_squared_to(POINTS.arena)<15.1*15.1 and not blocked(p)
 	if _bridge(p) or _on_jetty(p): return true
+	if Village.in_dock(p): return not blocked(p)
 	if _tidal_inlet(p)<.8 and (_tide>.55 or _path_distance(p,TIDAL_TRACK)>2.25):
 		return false
 	var water:=lerpf(-.65,.53,_tide)
@@ -245,23 +258,31 @@ func _make_environment() -> void:
 	var water_material := ShaderMaterial.new()
 	water_material.shader = preload("coastal_water.gdshader")
 	water_material.set_shader_parameter("seabed", preload("res://art/terrain/coastal_bathymetry.png"))
+	bind_reflected_shore(water_material)
 	_water.material_override = water_material
 	_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_water)
 
-func set_conditions(daylight: float,tide: float,lit: bool) -> void:
+func bind_reflected_shore(material: ShaderMaterial) -> void:
+	material.set_shader_parameter("shore_survey",preload("res://art/terrain/shore_reflections.png"))
+	material.set_shader_parameter("cloud_reflection",preload("res://art/atmosphere/cloud_study.png"))
+
+func set_conditions(daylight: float,tide: float,lit: bool,solar_clock := -1.0) -> void:
 	_tide = clampf(tide,0.0,1.0)
 	_water.position.y = lerpf(-.65,.53,_tide)
 	_tide_gate.collision_layer = 1 if _tide>.55 else 0
 	if _beam.visible != lit:
 		_beam.visible = lit
 		_tower_optic.material_override = _lit_crystal if lit else null
-	if absf(daylight-_last_daylight)<0.002:
+	if absf(daylight-_last_daylight)<0.002 and absf(solar_clock-_last_solar_clock)<1.0:
 		return
 	_last_daylight = daylight
+	_last_solar_clock = solar_clock
 	var t := clampf(daylight,0,1)
 	var was_dark := _lamp_strength > .001
 	_lamp_strength = 1.0 - smoothstep(0.10,0.62,t)
+	_window_light.emission_energy_multiplier = .62 * (1.0-smoothstep(.10,.59,t))
+	_quarter_glass.set_shader_parameter("daylight",t)
 	_lantern_glass.set_shader_parameter("flame",_lamp_strength)
 	_lantern_halo.albedo_color = Color(1.0,.66,.34,_lamp_strength)
 	for light in _road_lights:
@@ -272,13 +293,34 @@ func set_conditions(daylight: float,tide: float,lit: bool) -> void:
 		_last_lamp_view = Vector3.INF
 	var sunset := 1.0 - smoothstep(.0,.51,absf(t-.44))
 	var elevation := lerpf(15.,50.,smoothstep(.32,1.,t)) + 16.*(1.-smoothstep(.02,.27,t))
-	_sun.rotation_degrees = Vector3(-elevation,lerpf(-77.,-38.,t),0)
-	_sun.light_energy = lerpf(.22,.68,t)
-	_sun.light_color = Color("#b6d0fa").lerp(Color("#fff0d4"),t).lerp(Color("#ffc48e"),sunset*.84)
-	_environment.ambient_light_color = Color("#adbad7").lerp(Color("#d6e5e7"),t)
-	_environment.ambient_light_energy = lerpf(.38,.60,t)
+	var azimuth := lerpf(-77.,-38.,t)
+	var morning := 0.0
+	if solar_clock >= 0.0:
+		# The clock starts 120 game minutes after first light; night begins at 840.
+		var phase := fposmod(solar_clock+120.0,1440.0)
+		if phase <= 960.0:
+			var arc := phase / 960.0
+			elevation = 6.0 + 48.0*sin(PI*arc)
+			azimuth = lerpf(94.0,-86.0,arc)
+			morning = 1.0-smoothstep(.0,.26,arc)
+		else:
+			var arc := (phase-960.0)/480.0
+			elevation = 6.0 + 34.0*sin(PI*arc)
+			azimuth = lerpf(-86.0,-266.0,arc)
+	_sun.rotation_degrees = Vector3(-elevation,azimuth,0)
+	_sky_material.set_shader_parameter("morning",morning)
+	_sun.light_energy = lerpf(.27,.88,t)
+	_sun.light_color = Color("#b6d0fa").lerp(Color("#ffe8c7"),t).lerp(Color("#ffc48e").lerp(Color("#ffe2b7"),morning),sunset*.84)
+	_environment.ambient_light_color = Color("#adbad7").lerp(Color("#cfdfed"),t)
+	_environment.ambient_light_energy = lerpf(.40,.63,t)
 	_sky_material.set_shader_parameter("daylight",t)
-	_environment.fog_light_color = Color("#354960").lerp(Color("#c6d6d4"),t).lerp(Color("#d1a7a4"),sunset*.70)
+	var cloud_offset:=.0042*sin(TAU*(solar_clock+120.0)/1440.0)
+	_sky_material.set_shader_parameter("drift",cloud_offset)
+	for surface: ShaderMaterial in [_water.material_override,_expedition.lake_material]:
+		surface.set_shader_parameter("daylight",t)
+		surface.set_shader_parameter("sun_vector",_sun.transform.basis.z.normalized())
+		surface.set_shader_parameter("drift",cloud_offset)
+	_environment.fog_light_color = Color("#414e70").lerp(Color("#c6d6d4"),t).lerp(Color("#dfa99b"),sunset*.70)
 	_environment.fog_density = lerpf(.0095,.0022,t)
 
 func _process(delta: float) -> void:
@@ -318,18 +360,43 @@ func _box(base: Vector3, offset: Vector3, size: Vector3, color: String, angle: f
 func _round(base: Vector3, offset: Vector3, size: Vector3, color: String, form: String = "8_100", glow: bool = false) -> void:
 	model(form,base+offset,size,color,0.0,glow)
 
-const PILOT_COTTAGE := preload("res://art/greybay/pilot.glb")
-const POTTER_COTTAGE := preload("res://art/greybay/potter.glb")
-const SAIL_LOFT := preload("res://art/greybay/loft.glb")
-const FIELD_CABIN := preload("res://art/greybay/cabin.glb")
+const PILOT_COTTAGE := preload("res://assets/environment/architecture/houses/ENV_House_ChartPilot_01.glb")
+const POTTER_COTTAGE := preload("res://assets/environment/architecture/houses/ENV_House_KilnCourt_01.glb")
+const SAIL_LOFT := preload("res://assets/environment/architecture/warehouses/ENV_Warehouse_SailLoft_01.glb")
+const FIELD_CABIN := preload("res://assets/environment/architecture/houses/ENV_House_Waykeeper_01.glb")
 
-func _house(p: Vector2, width: float, depth: float, scene: PackedScene) -> void:
+const SAILMAKER_COTTAGE := preload("res://assets/environment/architecture/houses/ENV_House_Coastal_01.glb")
+
+func connect_window_light(building: Node3D) -> void:
+	for part: MeshInstance3D in building.find_children("*","MeshInstance3D",true,false):
+		for i in part.get_surface_override_material_count():
+			if part.get_active_material(i) == WINDOW_PANE:
+				part.set_surface_override_material(i,_window_light)
+
+func _house(p: Vector2, scene: PackedScene) -> void:
 	var base := _point(p.x,p.y)
+	if scene == SAILMAKER_COTTAGE:
+		# Seat the masonry at the downhill corner of the projecting front gable.
+		base.y = minf(base.y, ground_height(p.x - 2.27, p.y + 2.53))
 	var cottage := scene.instantiate() as Node3D
 	cottage.position = base
-	cottage.scale = Vector3(width, width, depth) / 5.0
 	add_child(cottage)
-	block_box(base, width, depth, width * .53)
+	connect_window_light(cottage)
+	if scene == SAILMAKER_COTTAGE:
+		block_box(base + Vector3(0,0,-.12),5.52,3.86,5.30)
+		block_box(base + Vector3(-.99,0,2.17),2.55,.72,3.8)
+		block_box(base + Vector3(1.47,0,2.37),2.44,1.29,.418)
+		block_box(base + Vector3(1.43,0,3.10),1.46,.40,.20)
+	elif scene == POTTER_COTTAGE:
+		block_disc(base + Vector3(-.64,0,-.36),1.92,3.35)
+		block_box(base + Vector3(1.55,0,-.43),1.72,3.42,2.34)
+		block_disc(base + Vector3(1.58,0,1.49),.80,1.52)
+	elif scene == FIELD_CABIN:
+		block_box(base,3.70,3.45,2.18)
+	elif scene == SAIL_LOFT:
+		block_box(base,4.90,4.52,3.89)
+	else:
+		block_box(base,4.09,3.81,2.76)
 
 func _lamp(base: Vector3, height: float = 3.0) -> void:
 	# Each bracket points inwards over the nearest trail, including at bends.
@@ -342,29 +409,11 @@ func _lamp(base: Vector3, height: float = 3.0) -> void:
 				toward = offset
 	var forward := Vector3(toward.x,0,toward.y).normalized()
 	var yaw := atan2(-forward.z,forward.x)
-	var arm := base + Vector3.UP * height
-	var lens := arm + forward * .88 - Vector3.UP * .58
-
-	# Granite shoe, tarred mast and salt-weathered enamel wayfinding band.
-	model("8_84", base + Vector3.UP * .15, Vector3(.32,.40,.32), "#777b6f", yaw)
-	model("8_68", base + Vector3.UP * (height*.5), Vector3(.155,height,.155), "#73553d", yaw)
-	for y: float in [.40,.51,height-.16]:
-		model("8_100",base+Vector3.UP*y,Vector3(.156,.065,.156),"#465251",yaw)
-	model("8_96",base+Vector3.UP*1.24,Vector3(.141,.27,.141),"#d3c399",yaw)
-	model("8_96",base+Vector3.UP*1.19,Vector3(.143,.065,.143),"#51746e",yaw)
-	model("box",arm+forward*.40,Vector3(1.15,.14,.15),"#495c58",yaw)
-	model("box",arm+forward*.29-Vector3.UP*.23,Vector3(.79,.085,.095),"#677974",yaw,false,-.61)
-	model("8_100",arm+forward*.88-Vector3.UP*.10,Vector3(.043,.20,.043),"#a38755",yaw)
-	# Flared verdigris hood, brass edging, a six-sided ribbed chimney and oil reservoir.
-	model("6_22",lens+Vector3.UP*.32,Vector3(.36,.23,.36),"#526f68",yaw)
-	model("6_100",lens+Vector3.UP*.21,Vector3(.366,.038,.366),"#b19259",yaw)
-	model("6_85",lens-Vector3.UP*.26,Vector3(.205,.12,.205),"#4c5e58",yaw)
-	model("6_100",lens-Vector3.UP*.20,Vector3(.256,.052,.256),"#ae8b55",yaw)
-	for i in 6:
-		var angle := TAU*i/6.0 - yaw
-		var rib := Vector3(cos(angle),0,sin(angle))*.241
-		model("box",lens+rib,Vector3(.033,.42,.033),"#475852",yaw)
-	_lantern_poses.append(Transform3D(Basis(Vector3.UP,yaw).scaled_local(Vector3(.232,.40,.232)),lens))
+	var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * (height / 3.0))
+	var frame := Transform3D(basis, base)
+	var lens := frame * Vector3(.82, 2.43, 0)
+	_streetlight_frames.append(frame)
+	_lantern_poses.append(Transform3D(basis, lens))
 	block_disc(base,.21,height)
 
 	var light := OmniLight3D.new()
@@ -402,18 +451,24 @@ func _make_road_lamps() -> void:
 				distance_left += 18.0
 			distance_left -= segment.length()
 	_lantern_glass.shader = preload("road_lantern_glass.gdshader")
-	var glass := MultiMesh.new()
-	glass.transform_format = MultiMesh.TRANSFORM_3D
-	glass.mesh = _frustum(6,1.0)
-	glass.instance_count = _lantern_poses.size()
-	for i in _lantern_poses.size():
-		glass.set_instance_transform(i,_lantern_poses[i])
-	var panes := MultiMeshInstance3D.new()
-	panes.name = "LanternGlass"
-	panes.multimesh = glass
-	panes.material_override = _lantern_glass
-	add_child(panes)
+	var lamp := preload("res://assets/environment/props/lighting/ENV_Lamp_Tideway_01.glb").instantiate()
+	_lamp_batch("TidewayLampFrames", lamp.get_node("TidewayFrame").mesh, _streetlight_frames)
+	_lamp_batch("LanternGlass", lamp.get_node("TidewayMantle").mesh, _lantern_poses, _lantern_glass)
+	lamp.free()
 	_make_lantern_halos()
+
+func _lamp_batch(label: String, mesh: Mesh, poses: Array[Transform3D], finish: Material = null) -> void:
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = mesh
+	batch.instance_count = poses.size()
+	for i in poses.size():
+		batch.set_instance_transform(i, poses[i])
+	var group := MultiMeshInstance3D.new()
+	group.name = label
+	group.multimesh = batch
+	group.material_override = finish
+	add_child(group)
 
 func _make_lantern_halos() -> void:
 	var falloff := Gradient.new()
@@ -451,18 +506,17 @@ func _barrel(base: Vector3, x: float, z: float) -> void:
 
 func _make_landmarks() -> void:
 	# A warm crescent of buildings frames the first northbound road.
-	_house(Vector2(-46,35),5.8,5.4,SAIL_LOFT)
-	_house(Vector2(-49,29),4.7,4.8,PILOT_COTTAGE)
-	_house(Vector2(-43,43),5.4,5.3,POTTER_COTTAGE)
-	_house(Vector2(-30,36),5.4,4.9,PILOT_COTTAGE)
-	_house(Vector2(-35,45),4.7,5.6,SAIL_LOFT)
-	var forge := preload("res://art/greybay/harbor_smithy.glb").instantiate() as Node3D
+	_house(Vector2(-46,35),SAIL_LOFT)
+	_house(Vector2(-49,29),PILOT_COTTAGE)
+	_house(Vector2(-43,43),POTTER_COTTAGE)
+	_house(Vector2(-30,36),SAILMAKER_COTTAGE)
+	_house(Vector2(-35,45),SAIL_LOFT)
+	var forge := preload("res://assets/environment/architecture/shops/ENV_Smithy_ForgeShed_01.glb").instantiate() as Node3D
 	forge.position = _point(-43.3,26.7)
 	add_child(forge)
-	var anvil := _point(-40.9,29.4)
-	_round(anvil,Vector3.UP*.4,Vector3(.62,.82,.62),"#77573f")
-	_box(anvil,Vector3.UP*.92,Vector3(1.34,.3,.54),"#444f52")
-	_box(anvil,Vector3(-.49,1.08,0),Vector3(.74,.14,.35),"#68787a")
+	var anvil := preload("res://assets/environment/props/tools/ENV_Anvil_Shipwright_01.glb").instantiate() as Node3D
+	anvil.position = _point(-40.9,29.4)
+	add_child(anvil)
 	_village_details()
 	_lamp(_point(-36.5,33.5))
 	_lamp(_point(-38.7,20.9))
@@ -470,7 +524,7 @@ func _make_landmarks() -> void:
 	for i in 5:
 		_barrel(_point(-50.8 + i*.86,39.0),0,0)
 	var hut := Vector2(-32.2,-19.1)
-	_house(hut,4.3,3.8,FIELD_CABIN)
+	_house(hut,FIELD_CABIN)
 	var keypost := _point(-31.6,-15.8)
 	_box(keypost,Vector3(0,.72,0),Vector3(.21,1.44,.20),"#775a3c")
 	_box(keypost,Vector3(0,1.25,0),Vector3(.78,.48,.26),"#cfa958")
@@ -496,14 +550,12 @@ func _make_landmarks() -> void:
 
 func _village_details() -> void:
 	# The striped market awning and smithy pennants break up the roofline at spawn.
-	var stall := preload("res://art/greybay/fish_market.glb").instantiate() as Node3D
+	var stall := preload("res://assets/environment/architecture/shops/ENV_Market_Fishmonger_01.glb").instantiate() as Node3D
 	stall.position = _point(-32.1,31.3)
 	add_child(stall)
-	var banner := _point(-42,32.3)
-	_box(banner,Vector3(0,1.80,0),Vector3(.14,3.6,.15),"#695740")
-	_box(banner,Vector3(.53,3.35,0),Vector3(1.18,.14,.15),"#8d7852")
-	_box(banner,Vector3(.57,2.67,0),Vector3(.88,1.28,.08),"#ab664f")
-	_box(banner,Vector3(.57,2.71,.065),Vector3(.42,.13,.04),"#e5c085")
+	var banner := preload("res://assets/environment/props/decorations/ENV_Sign_Sailmakers_01.glb").instantiate() as Node3D
+	banner.position = _point(-42,32.3)
+	add_child(banner)
 	for k in 10:
 		var x := -40.8+sin(k*1.31)*1.7
 		var z := 32+k*.68
@@ -511,7 +563,7 @@ func _village_details() -> void:
 
 func _wreck() -> void:
 	var o := _point(-67.6,-1.8)
-	var wreck := preload("res://art/greybay/wrecked_lugger.glb").instantiate() as Node3D
+	var wreck := preload("res://assets/environment/harbor/boats/ENV_Boat_StormWreck_01.glb").instantiate() as Node3D
 	wreck.position = o
 	wreck.rotation.y = PI * .5
 	wreck.scale = Vector3(2.10, 2.12, 1.92)
@@ -521,7 +573,7 @@ func _wreck() -> void:
 
 func _pump_and_bridge() -> void:
 	var base := _point(3.0,-35.8)
-	_house(Vector2(1.0,-35.8),3.7,3.45,FIELD_CABIN)
+	_house(Vector2(1.0,-35.8),FIELD_CABIN)
 	model("PumpWorks", base + Vector3.RIGHT * 2.4, Vector3.ONE, "#ffffff")
 	for i in 20:
 		var x := 15.3+i*.74
@@ -549,7 +601,7 @@ func _kiln() -> void:
 
 func _lighthouse() -> void:
 	var o := _point(41,27.2)
-	var tower := preload("res://art/lighthouse/cape_lighthouse.glb").instantiate() as Node3D
+	var tower := preload("res://assets/environment/architecture/public_buildings/ENV_Beacon_CapeLight_01.glb").instantiate() as Node3D
 	tower.name = "CapeLighthouse"
 	add_child(tower)
 	tower.position = o
@@ -584,7 +636,11 @@ func _tree(p: Vector2, height: float, broad: bool) -> void:
 	var species := "SilverFir"
 	if broad:
 		species = "CapePine" if _rng.randi_range(0,2) == 1 else "BayPine"
-	model(species, o, Vector3.ONE * height, "#ffffff", yaw)
+	# Keep the sailmaker's front stoop visible from the southeast approach.
+	var apron := Geometry2D.get_closest_point_to_segment(p, Vector2(-30,39), Vector2(-24,44))
+	if p.distance_squared_to(apron) < 8.4:
+		return
+	model(species, o, Vector3.ONE * (height / 5.0), "#ffffff", yaw)
 	block_disc(o,height*.073,height*.54)
 
 func _at_outer_plaza(p: Vector2) -> bool:
@@ -623,6 +679,8 @@ func _small_rock(p: Vector2, size: float, shade: String) -> void:
 	model("ShoreStone",_point(p.x,p.y),Vector3(size*.95,size*.79,size*.68),shade,_rng.randf()*TAU)
 
 func _dressing_allowed(p: Vector2) -> bool:
+	if preload("settled_coast.gd").cultivated(p):
+		return false
 	if p.distance_squared_to(Vector2(-10,-102))<42 or _road_distance(p)<3.45 or _path_distance(p,TIDAL_TRACK)<3.1 or not is_walkable(p.x,p.y):
 		return false
 	for spot: Vector2 in POINTS.values():
@@ -707,6 +765,8 @@ func _scatter_ground_cover() -> void:
 	plants.finish(self)
 
 func _plant_at(plants: CoastalPlants, rng: RandomNumberGenerator, p: Vector2, flowering: bool) -> void:
+	if preload("settled_coast.gd").cultivated(p):
+		return
 	if _bridge(p) or _at_outer_plaza(p) or (p.x>27 and p.y< -19 and p.distance_to(Vector2(52,-49))<28) or p.distance_squared_to(POINTS.village)<34:
 		return
 	var height := _land_height(p.x,p.y)
@@ -732,7 +792,7 @@ func _plant_at(plants: CoastalPlants, rng: RandomNumberGenerator, p: Vector2, fl
 
 func _make_arena() -> void:
 	var o := Vector3(0,0,130)
-	var gallery := preload("res://art/lighthouse/optics_gallery.glb").instantiate() as Node3D
+	var gallery := preload("res://assets/environment/architecture/public_buildings/ENV_Gallery_Meridian_01.glb").instantiate() as Node3D
 	gallery.name = "OpticsGallery"
 	gallery.position = o
 	add_child(gallery)
@@ -807,7 +867,7 @@ func _make_arena() -> void:
 	model("Heliostat", mirror, Vector3.ONE, "#ffffff", -.54)
 	var burner := Vector3(0,0,120.6)
 	model("BeaconBurner", burner, Vector3.ONE, "#ffffff")
-	_crest_register = preload("res://art/lighthouse/crest_register.glb").instantiate() as Node3D
+	_crest_register = preload("res://assets/environment/props/decorations/ENV_Altar_CrestDial_01.glb").instantiate() as Node3D
 	_crest_register.name = "BeaconRegister"
 	_crest_register.position = burner
 	add_child(_crest_register)

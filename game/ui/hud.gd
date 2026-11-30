@@ -8,10 +8,10 @@ const LighthouseMark := preload("res://ui/lighthouse_mark.gd")
 const Voyage := preload("res://expedition_voyage.gd")
 const Trails := preload("res://exploration_trails.gd")
 const INK := Color("#f6f1df")
-const SOFT := Color("#dddcc9")
-const GOLD := Color("#f2cb91")
-const PANEL := Color("#233837ed")
-const EDGE := Color("#6d7970")
+const SOFT := Color("#c6d7ce")
+const GOLD := Color("#e4bc83")
+const PANEL := Color("#173438ed")
+const EDGE := Color("#938766")
 const FULL := Control.PRESET_FULL_RECT
 
 var state: Dictionary = {}
@@ -55,7 +55,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 5
 	body_font.font_names=PackedStringArray(["Microsoft YaHei","Noto Sans CJK SC","PingFang SC","WenQuanYi Micro Hei","DengXian"])
-	title_font.font_names=PackedStringArray(["Microsoft YaHei","Noto Sans CJK SC","PingFang SC","DengXian"])
+	title_font.font_names=PackedStringArray(["Source Han Serif SC","Songti SC","SimSun","Noto Serif CJK SC","Microsoft YaHei"])
 	title_font.font_weight=700
 	var theme_data := Theme.new()
 	theme_data.default_font=body_font
@@ -88,7 +88,10 @@ func _box(fill: Color, edge: Color, px: int, py: int) -> StyleBoxFlat:
 	b.bg_color=fill
 	b.border_color=edge
 	b.set_border_width_all(1)
-	b.set_corner_radius_all(7)
+	b.corner_radius_top_left=2
+	b.corner_radius_top_right=9
+	b.corner_radius_bottom_left=9
+	b.corner_radius_bottom_right=2
 	b.content_margin_left=px
 	b.content_margin_right=px
 	b.content_margin_top=py
@@ -98,7 +101,12 @@ func _box(fill: Color, edge: Color, px: int, py: int) -> StyleBoxFlat:
 func _panel(parent: Control, pad_x: int, pad_y: int) -> PanelContainer:
 	var p:=PanelContainer.new()
 	p.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	p.add_theme_stylebox_override("panel",_box(PANEL,EDGE,pad_x,pad_y))
+	var edge:=_box(PANEL,EDGE,pad_x,pad_y)
+	edge.border_width_left=3
+	edge.shadow_color=Color("#101e2290")
+	edge.shadow_size=3
+	edge.shadow_offset=Vector2(0,2)
+	p.add_theme_stylebox_override("panel",edge)
 	parent.add_child(p)
 	return p
 
@@ -124,11 +132,20 @@ func _label(parent: Control, message: String, px: int, color: Color=INK, wrap: b
 	l.text=message
 	l.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_size_override("font_size",px)
+	if px >= 21:
+		l.add_theme_font_override("font",title_font)
 	l.add_theme_color_override("font_color",color)
 	if wrap:
 		l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(l)
 	return l
+
+func _instrument(parent: Control, kind: LighthouseMark.Kind, extent: Vector2) -> Control:
+	var icon:=LighthouseMark.new()
+	icon.kind=kind
+	icon.custom_minimum_size=extent
+	parent.add_child(icon)
+	return icon
 
 func _bar(parent: Control, color: Color, maximum: float, height: int) -> ProgressBar:
 	var bar:=ProgressBar.new()
@@ -145,12 +162,15 @@ func _bar(parent: Control, color: Color, maximum: float, height: int) -> Progres
 	bar.add_theme_stylebox_override("background",back)
 	bar.add_theme_stylebox_override("fill",fill)
 	parent.add_child(bar)
+	var ticks:=_instrument(bar,LighthouseMark.Kind.GAUGE,Vector2.ZERO)
+	ticks.set_anchors_and_offsets_preset(FULL)
 	return bar
 
 func _field_value(parent: Control, caption: String) -> Label:
 	var line:=HBoxContainer.new()
 	line.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	parent.add_child(line)
+	_instrument(line,LighthouseMark.Kind.HEALTH if caption=="生命" else LighthouseMark.Kind.OIL,Vector2(16,16))
 	_label(line,caption,14,SOFT).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	return _label(line,"",14,INK)
 
@@ -158,7 +178,11 @@ func _build_hud() -> void:
 	var loc:=_panel(play_layer,15,9)
 	_place(loc,0,0,20,16,220,72)
 	var lv:=_column(loc,1)
-	region_label=_label(lv,"",21,INK)
+	var heading:=HBoxContainer.new()
+	heading.add_theme_constant_override("separation",7)
+	lv.add_child(heading)
+	_instrument(heading,LighthouseMark.Kind.LOCATION,Vector2(24,24))
+	region_label=_label(heading,"",21,INK)
 	clock_label=_label(lv,"",14,SOFT)
 	weather_label=_label(lv,"",14,GOLD,true)
 	var status:=_panel(play_layer,15,10)
@@ -296,7 +320,7 @@ func _gradient(fade_right: bool) -> void:
 		menu.add_child(painting)
 		painting.set_anchors_and_offsets_preset(FULL)
 	var rect:=TextureRect.new()
-	var colors:=PackedColorArray([Color("#172c32ed"),Color("#223b40c4"),Color("#2643474d"),Color("#26434700")]) if fade_right else PackedColorArray([Color("#172b2be8"),Color("#1b3235e8")])
+	var colors:=PackedColorArray([Color("#112a34fa"),Color("#17383fec"),Color("#203d4b75"),Color("#15344400")]) if fade_right else PackedColorArray([Color("#172b2be8"),Color("#1b3235e8")])
 	var grad:=Gradient.new()
 	grad.colors=colors
 	if fade_right:
@@ -309,6 +333,9 @@ func _gradient(fade_right: bool) -> void:
 	rect.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	menu.add_child(rect)
 	rect.set_anchors_and_offsets_preset(FULL)
+	if screen in ["title","win"]:
+		var mount:=_instrument(menu,LighthouseMark.Kind.COVER_FRAME,Vector2.ZERO)
+		mount.set_anchors_and_offsets_preset(FULL)
 
 func _button(parent: Control, caption: String, id: String, primary: bool=false) -> Button:
 	var b:=Button.new()
@@ -322,7 +349,7 @@ func _button(parent: Control, caption: String, id: String, primary: bool=false) 
 	b.add_theme_color_override("font_hover_color",Color("#172c2e") if primary else Color.WHITE)
 	b.add_theme_color_override("font_pressed_color",Color("#132a2c"))
 	b.add_theme_color_override("font_disabled_color",Color("#9bafb2"))
-	b.add_theme_stylebox_override("normal",_box(GOLD if primary else Color("#203c43ed"),GOLD if primary else EDGE,15,5))
+	b.add_theme_stylebox_override("normal",_box(Color("#e2c395") if primary else Color("#19383fdf"),GOLD if primary else EDGE,15,5))
 	b.add_theme_stylebox_override("hover",_box(Color("#ffdc9d") if primary else Color("#33535b"),GOLD,15,5))
 	b.add_theme_stylebox_override("pressed",_box(Color("#cab78a"),GOLD,15,5))
 	b.add_theme_stylebox_override("disabled",_box(Color("#203438"),Color("#3b5053"),15,5))
@@ -332,6 +359,10 @@ func _button(parent: Control, caption: String, id: String, primary: bool=false) 
 	b.add_theme_stylebox_override("focus",focused)
 	parent.add_child(b)
 	menu_buttons.append(b)
+	if screen in ["title","win"]:
+		var chevron:=_instrument(b,LighthouseMark.Kind.CHEVRON,Vector2(22,16))
+		chevron.accent=Color("#2d494b") if primary else GOLD
+		_place(chevron,1,.5,-39,-9,-15,9)
 	b.pressed.connect(_fire.bind(id))
 	return b
 
@@ -504,7 +535,7 @@ func _cover() -> void:
 	var v:=_column(center,8)
 	v.custom_minimum_size.x=386
 	v.add_child(LighthouseMark.new())
-	var heading:=_label(v,"最后一座灯塔" if screen=="title" else "灯塔已点亮",48,INK)
+	var heading:=_label(v,"最后一座灯塔" if screen=="title" else "灯塔已点亮",54,INK)
 	heading.add_theme_font_override("font",title_font)
 	_label(v,"六纹归灯   /   "+str(ProjectSettings.get_setting("application/config/version","")) if screen=="title" else "渔船回来了",16,GOLD)
 	var brief:="望潮岬的灯灭了，最后一批渔船还在等归港的信号。你师傅在灰湾图书馆留了一本交接簿，第一页画着六个空槽。" if screen=="title" else "六枚纹章在灯座上亮起，灰湾码头的引航灯也应声发光。岸上的人听见了第一艘渔船的回号。"
@@ -594,7 +625,20 @@ func _atlas() -> void:
 	full_map.update_chart(state)
 	if not state.get("walking_route",PackedVector2Array()).is_empty():
 		_label(v,str(state.get("objective","")),16,GOLD,true)
-	_label(v,"书本是图书馆，三角是营地，空圈是首领，金色实心圈是已取得的纹章。选定目的地后，金线会标出路线。",15,SOFT,true)
+	var legend:=HFlowContainer.new()
+	legend.add_theme_constant_override("h_separation",10)
+	v.add_child(legend)
+	for entry: Array in [[LighthouseMark.Kind.BOOK,"书本是图书馆，"],[LighthouseMark.Kind.CAMP,"三角是营地，"],
+			[LighthouseMark.Kind.ARENA,"空圈是首领，"],[LighthouseMark.Kind.CREST,"金色实心圈是已取得的纹章。"]]:
+		var item:=HBoxContainer.new()
+		item.add_theme_constant_override("separation",3)
+		legend.add_child(item)
+		_instrument(item,entry[0],Vector2(16,16))
+		_label(item,entry[1],15,SOFT)
+	var routing:=HBoxContainer.new()
+	v.add_child(routing)
+	_instrument(routing,LighthouseMark.Kind.COURSE,Vector2(16,16))
+	_label(routing,"选定目的地后，金线会标出路线。",15,SOFT,true)
 	var navigation:=HBoxContainer.new()
 	v.add_child(navigation)
 	_button(navigation,"看全境" if show_core_map else "放大灰湾","map_scale")
